@@ -6,6 +6,8 @@ footer.platform-footer {
 .platform-footer-brand,
 .brand-logo-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .platform-footer-brand { flex-basis: 100%; justify-content: center; text-align: center; }
+.platform-footer-guides { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; }
+.platform-footer-guides a { display: inline-flex; align-items: center; min-height: 44px; }
 
 .brand-beta-badge {
   display: inline-block;

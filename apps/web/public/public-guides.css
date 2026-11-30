@@ -1,0 +1,68 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #edf4ff; background: #080d1b; }
+* { box-sizing: border-box; }
+body { margin: 0; line-height: 1.85; background: radial-gradient(ellipse at 8% 0%, #11324c, transparent 34rem), radial-gradient(ellipse at 100% 12%, #261843, transparent 32rem); }
+header, main, footer { width: min(60rem, calc(100% - 2rem)); margin-inline: auto; }
+header, footer, nav, .guide-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; }
+header { justify-content: space-between; padding-block: 1.2rem; }
+footer { padding-block: 1.5rem 2.5rem; font-size: .9rem; }
+a { color: #9cecff; text-underline-offset: .24em; }
+a:focus-visible, summary:focus-visible { outline: 2px solid #a6f2ff; outline-offset: 4px; }
+header nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+header nav a:hover, a[aria-current] { color: #fff; text-decoration: underline; }
+.guide-logo { display: inline-flex; }
+.guide-logo img { max-width: 100%; object-fit: contain; }
+article { padding-bottom: 1rem; }
+article > section { padding-block: clamp(1.4rem, 4vw, 2.4rem); border-bottom: 1px solid #293651; scroll-margin-top: 1rem; }
+article > section > p, .guide-intro-copy > p { max-inline-size: 40rem; }
+article > section > p, dd, .guide-steps span, .guide-controls li { color: #cbd8eb; }
+.guide-intro { padding: clamp(1.15rem, 4vw, 2.35rem); margin-bottom: .65rem; border: 1px solid transparent; border-radius: 1rem; background: linear-gradient(125deg, #103049, #101728 54%, #211735) padding-box, linear-gradient(120deg, #5ab9e1, #52688e 45%, #9b75c7) border-box; }
+.guide-intro-game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: clamp(1rem, 3vw, 2rem); }
+.guide-kicker { margin-top: 0; font-size: .76rem; letter-spacing: .12em; color: #9cecff; }
+.guide-game-reading { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .7rem; color: #cbd8eb; }
+.guide-game-reading small { color: #aee8fa; border: 1px solid #526586; border-radius: .35rem; padding-inline: .4rem; }
+.guide-intro-game h1 { margin-bottom: .15em; font-size: clamp(1.65rem, 4vw, 2.65rem); text-wrap: balance; }
+h1, h2, h3 { line-height: 1.35; margin: 0 0 .65em; }
+h1 { font-size: clamp(1.65rem, 5vw, 2.9rem); }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.1rem; }
+p, ol, ul, dl { margin: .65rem 0; }
+dt { font-weight: 700; }
+dd { margin: 0 0 .85rem; }
+li + li { margin-top: .35rem; }
+.guide-hero-art { margin: 0; }
+figure img, video { display: block; max-width: 100%; height: auto; border-radius: .65rem; }
+summary { cursor: pointer; color: #9cecff; padding-block: .75rem; }
+.guide-demo { border-bottom: 1px solid #293651; }
+.guide-demo video { margin-bottom: 1rem; }
+.guide-actions { margin-top: 1rem; gap: .35rem .85rem; }
+.guide-button, .guide-secondary, .guide-jumps a { display: inline-flex; align-items: center; min-height: 44px; }
+.guide-button { padding: .35rem .9rem; border: 1px solid #9cecff; border-radius: .55rem; background: #a4edfa; color: #071b2a; font-weight: 700; text-decoration: none; }
+.guide-button:hover { background: #d1f7ff; }
+.guide-secondary { gap: .35em; }
+.guide-jumps { gap: .15rem .6rem; margin-top: .9rem; }
+.guide-jumps a { padding-inline: .75rem; border: 1px solid #425576; border-radius: .5rem; text-decoration: none; }
+.guide-jumps a:hover { background: #162c42; }
+.guide-note { padding: .65rem .9rem; border-inline-start: 2px solid #79d7ec; background: #101f32; }
+.guide-facts { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 40rem); gap: .65rem 1.25rem; }
+.guide-facts dd { margin: 0; }
+.guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; padding-left: 1.25rem; }
+.guide-steps li { padding: .35rem .65rem .35rem .1rem; margin: 0; }
+.guide-steps li::marker { font-weight: 700; color: #9cecff; }
+.guide-steps span { display: block; }
+.guide-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: 1.35rem; }
+.guide-controls > div { padding: .85rem; min-width: 0; border-radius: .55rem; background: #101f32; }
+.guide-controls ul { padding-inline-start: 1.3rem; }
+.game-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .7rem; padding: 0; list-style: none; }
+.game-links li { margin: 0; }
+.game-links a { display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 1px solid #425576; border-radius: .65rem; text-decoration: none; background: #101b2d; }
+.game-links a:hover { border-color: #9cecff; background: #162c42; }
+.game-links img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; object-fit: cover; }
+.game-link-copy { display: grid; padding: .7rem .85rem; }
+.game-links span { color: #c5d4e8; font-size: .88rem; }
+@media (max-width: 640px) {
+  header { gap: .15rem 1rem; padding-block: .7rem; }
+  .guide-intro-game, .guide-steps, .guide-controls, .guide-facts { grid-template-columns: 1fr; }
+  .guide-facts { gap: .1rem; }
+  .guide-facts dd + dt { margin-top: .7rem; }
+  .guide-steps { gap: .3rem; }
+}
