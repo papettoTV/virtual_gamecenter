@@ -64,7 +64,10 @@ function GameShowcase({ game, onSelectGame }: { game: GameDefinition; onSelectGa
           title={cabinet ? undefined : "プレイ中の筐体がないため観戦できません"}>観戦する <span aria-hidden="true">↗</span></button>
         <button type="button" data-showcase-play={game.id} onClick={() => onSelectGame(game.id)}>{cabinet ? "自分も遊ぶ" : "遊ぶ"} <span aria-hidden="true">→</span></button>
       </div>
-      <GameHelp game={game} />
+      <div className="showcase-guide-links">
+        <GameHelp game={game} />
+        <a href={`/games/${game.slug}`} aria-label={`${game.title}を詳しく見る`}>詳しく見る →</a>
+      </div>
     </div>
   </article>;
 }

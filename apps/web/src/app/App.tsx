@@ -71,7 +71,7 @@ export function App() {
         {selection ? <StartGameRedirect game={game} /> : <ArcadeScreen onSelectGame={startNewGame} />}
         <PlatformExperience standaloneCredits />
       </main>
-  }{!preview && !(import.meta.env.DEV && url.searchParams.get("promoCapture") === "1") && <SiteFooter key={address} showBetaMessage={isHome} showBetaBadge={isWatch} />}</>;
+  }{!preview && !(import.meta.env.DEV && url.searchParams.get("promoCapture") === "1") && <SiteFooter key={address} showBetaMessage={isHome} showBetaBadge={isWatch} showGuideLinks={isHome} />}</>;
 }
 
 function StartGameRedirect({ game }: { game: GameDefinition }) {

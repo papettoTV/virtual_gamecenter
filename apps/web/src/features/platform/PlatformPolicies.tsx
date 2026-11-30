@@ -8,6 +8,7 @@ import "./platform-policies.css";
 interface BetaFooterProps {
   showBetaMessage?: boolean;
   showBetaBadge?: boolean;
+  showGuideLinks?: boolean;
 }
 
 export interface PlatformPoliciesProps extends BetaFooterProps {
@@ -15,12 +16,12 @@ export interface PlatformPoliciesProps extends BetaFooterProps {
   setPolicy: Dispatch<SetStateAction<PolicyKind | null>>;
 }
 
-export function SiteFooter({ showBetaMessage, showBetaBadge }: BetaFooterProps) {
+export function SiteFooter({ showBetaMessage, showBetaBadge, showGuideLinks }: BetaFooterProps) {
   const [policy, setPolicy] = useState<PolicyKind | null>(null);
-  return <PlatformPolicies policy={policy} setPolicy={setPolicy} showBetaMessage={showBetaMessage} showBetaBadge={showBetaBadge} />;
+  return <PlatformPolicies policy={policy} setPolicy={setPolicy} showBetaMessage={showBetaMessage} showBetaBadge={showBetaBadge} showGuideLinks={showGuideLinks} />;
 }
 
-export function PlatformPolicies({ policy, setPolicy, showBetaMessage, showBetaBadge }: PlatformPoliciesProps) {
+export function PlatformPolicies({ policy, setPolicy, showBetaMessage, showBetaBadge, showGuideLinks }: PlatformPoliciesProps) {
   return (
     <>
       {policy && (
@@ -33,6 +34,10 @@ export function PlatformPolicies({ policy, setPolicy, showBetaMessage, showBetaB
           <button type="button" onClick={openFeedback}>ご意見・感想を送る</button>
         </div>}
         <strong className="platform-footer-brand">{BRAND.name} · {BRAND.category}{showBetaBadge && <span className="brand-beta-badge">{BRAND.betaLabel}</span>}</strong>
+        {showGuideLinks && <nav className="platform-footer-guides" aria-label="サイト案内">
+          <a href="/about">PULBASEとは</a>
+          <a href="/guide">はじめての方へ</a>
+        </nav>}
         <button type="button" onClick={() => setPolicy("terms")}>利用規約</button>
         <button type="button" onClick={() => setPolicy("privacy")}>プライバシーポリシー</button>
         {!showBetaMessage && <button type="button" onClick={openFeedback}>ご意見・感想を送る</button>}

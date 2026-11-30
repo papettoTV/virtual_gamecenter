@@ -22,6 +22,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { activateSessionSweeps } from "./session-maintenance";
 import { handleOperatorRequest } from "./operator-dashboard";
 import { handleFeedback } from "./feedback";
+import { publicGuideResponse } from "./public-guides";
 import { settleStartAttempts, recordStartSloCoverage } from "./start-slo";
 
 export { CabinetRoom, AbuseGuard };
@@ -104,6 +105,8 @@ const handler = {
       const error = await authorizeRequest(request, env);
       if (error) return error;
     }
+    const guideResponse = publicGuideResponse(request, publicBeta);
+    if (guideResponse) return guideResponse;
     const feedbackResponse = await handleFeedback(request, env);
     if (feedbackResponse) return feedbackResponse;
     const operatorResponse = await handleOperatorRequest(request, env);
