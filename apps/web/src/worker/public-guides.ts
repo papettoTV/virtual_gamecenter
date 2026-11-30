@@ -23,7 +23,7 @@ function gameActions(game: GameDefinition) {
 
 const about = {
   title: "PULBASE（パルベース）とは",
-  description: "PULBASEは、デモを眺めてゲームを探し、自分で遊んだり、誰かのプレイをライブで観戦したりできるオンラインゲームセンターです。",
+  description: "PULBASE（パルベース）は、デモを眺めてゲームを探し、自分で遊んだり、誰かのプレイをライブで観戦したりできるオンラインゲームセンターです。",
   body: () => `<section><h2>見て回る、遊ぶ、観戦する</h2>
     <dl class="guide-facts"><dt>見て回る</dt><dd>トップページには、ゲームごとにデモやライブの画面が並びます。気になるゲームを見つけたら、その場で遊び方を確認できます。</dd>
     <dt>遊ぶ</dt><dd>気になったゲームの「遊ぶ」から始められます。ダウンロードは不要です。</dd>
@@ -141,7 +141,7 @@ export function publicGuideResponse(request: Request, indexable: boolean): Respo
 <p class="guide-kicker">${game ? "ゲーム紹介" : path === "/about" ? "GAME CENTER ONLINE" : "PULBASE 入門ガイド"}</p>
 <h1>${escape(game?.title ?? (path === "/about" ? "PULBASEとは" : "はじめての方へ"))}</h1>
 ${game ? `<p class="guide-game-reading">${escape(game.localizedTitle)} <small>v${escape(game.currentVersion)}</small></p>` : ""}
-<p>${description}</p>
+<p>${path === "/about" ? description.replace("観戦", '<span class="guide-no-wrap">観戦</span>') : description}</p>
 ${game ? gameActions(game) : `<div class="guide-actions"><a class="guide-button" href="/">ゲームを見に行く</a>${path === "/about" ? '<a class="guide-secondary" href="/guide">はじめての方へ →</a>' : ""}</div>`}</div>
 ${game ? `<figure class="guide-hero-art"><img src="${escape(new URL(image.url).pathname)}" alt="${escape(image.alt)}" width="${image.width}" height="${image.height}"></figure>` : ""}
 </div>${page.body()}</article></main>
