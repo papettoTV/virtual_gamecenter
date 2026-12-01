@@ -11,6 +11,13 @@
 - 集中Vitestと `npm test` はサンドボックスの `listen EPERM 127.0.0.1` により停止。全テスト成功とは扱わない。
 - `tests/ui/home-initial-html.spec.mjs` にJS無効のPC/スマホ幅、案内への遷移、React起動後の重複防止、GET/HEADの404と起動クエリの応答を追加。ブラウザ実行は未実施。既存の開始認可・キャンセル・重複入力の回帰は `tests/ui/play-confirmation.spec.mjs` と独立CIで確認する。
 
+## 同期候補の再検証（修復ラウンド1、2026-12-01 UTC）
+
+- 受付が準備した候補（既存PR head `0936f8a3a82f98edf83a61b6d79539d0542375c6`、develop base `c3b6239fc0c5629d73ab768ec33c0eae87036601`）を確認。指定された10ファイルに競合マーカーはなく、Gitの未解決エントリーもない。既存実装を保持し、追加のアプリ修正は行っていない。
+- 集中テスト `npx vitest run tests/public-shell.test.ts tests/live-metadata.test.ts tests/shared-results.test.ts` と `npm test` を再実行したが、いずれも `listen EPERM 127.0.0.1` で起動停止。テストの成否は未確認で、`npm test` の後続スイートも未実行。
+- `npm run build:staging` は型検査を含めて終了コード0。Wranglerログ保存先への書き込み警告とバンドルサイズ警告あり。クラウドへのデプロイは行っていない。
+- ブラウザケースは待受制限のため未実行。同期候補に対する独立CI・独立レビューは、このローカル確認とは別に再実施が必要。
+
 ## マージ後・人による検証承認後の記録（未実施）
 
 この実装作業では公開・外部アクセスを実施していない。以下は既存フローの担当者が記録する。

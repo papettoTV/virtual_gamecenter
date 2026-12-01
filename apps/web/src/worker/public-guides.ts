@@ -28,8 +28,8 @@ const about = {
     <dl class="guide-facts"><dt>見て回る</dt><dd>トップページには、ゲームごとにデモやライブの画面が並びます。気になるゲームを見つけたら、その場で遊び方を確認できます。</dd>
     <dt>遊ぶ</dt><dd>気になったゲームの「遊ぶ」から始められます。ダウンロードは不要です。</dd>
     <dt>観戦する</dt><dd>プレイ中の筐体があるときは「観戦する」からライブを見られます。自分の筐体から観戦リンクを共有して、友だちを招くこともできます。</dd></dl>
-    <p class="guide-note"><strong>無料ベータ</strong>：ソロプレイと観戦を利用できます。対人戦・協力プレイは対象外です。</p></section>
-    <section><h2>ゲームを選ぶ</h2>${gameLinks()}</section>`,
+    <p class="guide-note"><strong>無料ベータ</strong>：無料クレジットでソロプレイができ、観戦はクレジット不要です。対人戦・協力プレイは対象外です。</p></section>
+    <section><h2>登録・端末について</h2><p>ユーザー登録せずゲストで始められます。プレイ中の筐体は公開され、ほかの利用者が観戦できます。ゲストのデータはブラウザに紐づくため、サイトデータの削除に注意してください。</p><p>PCのプレイはChrome、iPhoneの観戦はSafariを目安にしてください。スマホのプレイは試験対応です。無料付与の条件と端末の注意は<a href="/guide">利用ガイド</a>で確認できます。</p></section><section><h2>ゲームを選ぶ</h2>${gameLinks()}</section>`,
 };
 
 const guide = {
@@ -37,7 +37,7 @@ const guide = {
   description: "PULBASEでゲームを始める方法、ライブ観戦、無料クレジット、PC・スマホの使い方を紹介します。",
   body: () => `<nav class="guide-jumps" aria-label="このページの目次">
     <a href="#play">プレイ</a><a href="#watch">観戦</a><a href="#credits">クレジット</a><a href="#devices">対応端末</a>
-    </nav><section id="play"><h2>ゲームを始める</h2><ol class="guide-steps">
+    </nav><section id="play"><h2>ゲストでゲームを始める</h2><p>ユーザー登録せず遊べます。現在は無料ベータのソロプレイ（DOT WAVEはCPU戦）と観戦に対応し、対人戦・協力プレイは対象外です。プレイ中の筐体はほかの利用者に公開されます。</p><ol class="guide-steps">
     <li><strong>ゲームを選ぶ</strong><span>トップで遊びたいゲームの「遊ぶ」を選びます。</span></li>
     <li><strong>初回はクレジットを受け取る</strong><span>画面の案内に沿って無料クレジットを受け取ります。</span></li>
     <li><strong>開始を確認する</strong><span>ゲーム開始ボタンを押し、クレジットの使用を確認するとプレイが始まります。</span></li></ol>
@@ -53,22 +53,31 @@ const guide = {
     <section><h2>ゲーム別の遊び方</h2>${gameLinks()}</section>`,
 };
 
-const highlights: Readonly<Record<string, { intro: string; watch: string }>> = {
+const highlights: Readonly<Record<string, { intro: string; first: string; mistake: string; watch: string; caption: string }>> = {
   "buzz-barrier": {
-    intro: "敵弾をギリギリでかすり、レベルアップの無敵シールドを武器にボスへ体当たりするシューティングです。",
+    intro: "敵弾をギリギリでかすり、レベルアップの無敵シールドを武器にボスへ体当たりするソロシューティング。最初の攻め方、低速移動の使いどころ、観戦時のシールドの見方を紹介します。",
+    first: "まずは最初のボスで、弾をかすってレベルアップし、無敵シールドを1回当てることを目指しましょう。",
+    mistake: "シールドがないままボスに突っ込むと危険です。弾のすき間を保ち、細かい位置合わせにはShiftの低速移動を使いましょう。",
+    caption: "参考プレイ画面：白い無敵シールドが出ている場面。シールドの出現を攻めに移る目印にします。",
     watch: "弾幕のすき間を縫っていた自機が、シールドが出た瞬間にボスへ向きを変えるところに注目。避ける時間と攻める時間が一気に入れ替わります。",
   },
   "dot-wave": {
-    intro: "聞いたリズムをボタンで返し、攻撃と防御を交互に行うリズムゲームです。無料ベータではCPUを相手に遊べます。",
+    intro: "聞いたリズムをボタンで返し、攻撃と防御を交互に行うリズムゲームです。無料ベータはCPU戦。最初の入力のコツと、音符・シールドで攻防を追う観戦の見方を紹介します。",
+    first: "まずはCPU戦の最初のステージで、お手本を聞いてから同じリズムを入力する流れを覚えましょう。",
+    mistake: "お手本の途中から入力するとリズムを取り違えやすくなります。音を出し、聞く時間と入力する時間を分けてみましょう。",
+    caption: "参考プレイ画面：音符とシールドで攻防を表すリズムゲーム。実際のリズムは音を出して確認してください。",
     watch: "攻める番は音符の弾、守る番はシールドに注目。リズムに合わせた入力が、攻防にどうつながるかを追ってみましょう。",
   },
   "deep-sea-salvage": {
-    intro: "潜水艦を操り、生物に近づいて調査しながら海の奥へ進むソロ探索ゲームです。",
+    intro: "潜水艦を操り、生物に近づいて調査しながら海の奥へ進むソロ探索ゲーム。魚の自動調査と電力補充、深度・POWERを見ながら進むコツを紹介します。",
+    first: "最初は近くの魚に近づき、自動調査で電力を補充してから深い場所へ進みましょう。",
+    mistake: "下へ急ぐだけでは電力が尽きます。POWERの残量を見て魚の調査を挟み、水流や高速魚を避けて進みましょう。",
+    caption: "参考プレイ画面：潜水艦で魚を調査する海中探索。深度とPOWERを見ながら次の調査先を選びます。",
     watch: "深度と電力、潜水艦が次に向かう魚に注目。水流や高速魚を避けながら、どこで調査して電力を補うかが見どころです。",
   },
 };
 
-function gamePage(game: GameDefinition, image: ReturnType<typeof socialImage>) {
+function gamePage(game: GameDefinition) {
   const instructions = game.instructions;
   const highlight = highlights[game.id];
   return {
@@ -78,7 +87,7 @@ function gamePage(game: GameDefinition, image: ReturnType<typeof socialImage>) {
       ${instructions ? `<section><h2>基本ルール</h2><dl>
       <dt>目標</dt><dd>${escape(instructions.objective)}</dd><dt>遊び方</dt><dd>${escape(instructions.action)}</dd><dt>終了条件</dt><dd>${escape(instructions.ending)}</dd></dl>
       <div class="guide-controls"><div><h3>PCでの操作</h3>${list(instructions.desktop)}</div><div><h3>スマホでの操作</h3>${list(instructions.mobile)}</div></div></section>
-      <section><h2>最初のコツ</h2>${list(instructions.tips)}</section>` : ""}
+      ${highlight ? `<section><h2>${escape(game.localizedTitle)}で最初に目指すこと</h2><p>${escape(highlight.first)}</p><h3>よくある失敗と対策</h3><p>${escape(highlight.mistake)}</p>${list(instructions.tips)}</section>` : ""}` : ""}
       ${highlight ? `<section><h2>観戦の見どころ</h2><p>${escape(highlight.watch)}</p><p>ライブがないときは、トップページのデモを見られます。</p></section>` : ""}
       <section><h2>ほかのゲームを見る</h2>${gameLinks(game)}</section>`,
   };
@@ -106,7 +115,7 @@ export function publicGuideResponse(request: Request, indexable: boolean): Respo
   }
 
   const image = socialImage(game?.id ?? "", origin);
-  const page = game ? gamePage(game, image) : path === "/about" ? about : path === "/guide" ? guide : null;
+  const page = game ? gamePage(game) : path === "/about" ? about : path === "/guide" ? guide : null;
   if (!page) {
     headers.set("X-Robots-Tag", "noindex");
     return respond('<!doctype html><html lang="ja"><meta charset="utf-8"><title>ページが見つかりません | PULBASE</title><h1>ページが見つかりません</h1><a href="/">ゲーム一覧へ</a></html>', "text/html", 404);
@@ -143,8 +152,8 @@ export function publicGuideResponse(request: Request, indexable: boolean): Respo
 ${game ? `<p class="guide-game-reading">${escape(game.localizedTitle)} <small>v${escape(game.currentVersion)}</small></p>` : ""}
 <p>${path === "/about" ? description.replace("観戦", '<span class="guide-no-wrap">観戦</span>') : description}</p>
 ${game ? gameActions(game) : `<div class="guide-actions"><a class="guide-button" href="/">ゲームを見に行く</a>${path === "/about" ? '<a class="guide-secondary" href="/guide">はじめての方へ →</a>' : ""}</div>`}</div>
-${game ? `<figure class="guide-hero-art"><img src="${escape(new URL(image.url).pathname)}" alt="${escape(image.alt)}" width="${image.width}" height="${image.height}"></figure>` : ""}
+${game ? `<figure class="guide-hero-art"><img src="${escape(new URL(image.url).pathname)}" alt="${escape(image.alt)}" width="${image.width}" height="${image.height}"><figcaption>${escape(highlights[game.id]?.caption ?? image.alt)}</figcaption></figure>` : ""}
 </div>${page.body()}</article></main>
-<footer><a href="/">ゲーム一覧</a><a href="/legal/terms.html">利用規約</a><a href="/legal/privacy.html">プライバシーポリシー</a></footer>
+<footer><a href="/">ゲーム一覧</a><a href="/legal/terms">利用規約</a><a href="/legal/privacy">プライバシーポリシー</a></footer>
 </body></html>`, "text/html");
 }

@@ -61,3 +61,20 @@ it("redirects trailing slashes, returns a real 404 for unknown games and support
   expect(head.status).toBe(200);
   expect(await head.text()).toBe("");
 });
+
+it.each(paths)("keeps %s useful without JavaScript and links directly to legal pages", async path => {
+  const html = await publicGuideResponse(new Request(`https://pulbase.com${path}`), true)!.text();
+  expect(html).toContain('href="/legal/terms"');
+  expect(html).toContain('href="/legal/privacy"');
+  expect(html).not.toContain('FAQPage');
+  expect(html).not.toContain('/legal/terms.html');
+  if (path.startsWith('/games/')) {
+    expect(html).toContain('最初に目指すこと');
+    expect(html).toContain('よくある失敗と対策');
+    expect(html).toContain('<figcaption>参考プレイ画面：');
+    expect(html).toMatch(/<small>v[^<]+<\/small>/);
+    expect(html).toContain(`href="/#showcase-${path.split('/').at(-1)}"`);
+  } else {
+    for (const text of ['ゲスト', '無料', 'ソロプレイ', '試験対応', '公開']) expect(html).toContain(text);
+  }
+});
