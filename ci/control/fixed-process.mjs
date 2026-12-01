@@ -15,23 +15,35 @@ export async function runFixedTool(tool,args,{cwd=root,env={},timeout=180000}={}
  const diagnostics=result.error?{category:result.error.code==='ETIMEDOUT'?'timeout':'start-failed',apiCodes:[],endpoints:[]}:safeToolDiagnostics((result.stdout??'')+'\n'+(result.stderr??''),Object.values(env));
  return {exitCode:result.status,stdout:tool==='playwright'?(result.stdout??''):'',diagnostics};
 }
+// Wrangler can put one API failure in multiple ERROR blocks. A later auth
+// handler failure belongs to a different request and must stay separate.
+function primaryToolError(text) {
+ const blocks = text.split('[ERROR]').slice(1);
+ if (!blocks.length) return text;
+ const primary = [blocks[0]];
+ for (const block of blocks.slice(1)) {
+  if (/Authentication error|Unauthorized|Forbidden|\/user\/tokens\/verify/i.test(block)) break;
+  primary.push(block);
+ }
+ return primary.join('\n');
+}
 // Only fixed categories, numeric CF codes and allowlisted endpoint labels escape.
 export function safeToolDiagnostics(raw,secrets=[]){
  let text=String(raw??'').slice(0,8*1024*1024);
  for(const value of secrets)if(typeof value==='string'&&value.length>0)text=text.split(value).join('[redacted]');
  text=text.replace(/\x1b\[[0-9;]*m/g,'');
  // Wrangler may emit a second auth-handler error; keep the original failure distinct.
- const primary=text.includes('[ERROR]')?text.split('[ERROR]')[1]:text;
+ const primary=primaryToolError(text);
  const apiCodes=[...new Set([...primary.matchAll(/\[code:\s*([0-9]{3,8})\]/g)].map(x=>Number(x[1])))].slice(0,8);
  const paths={'worker-service':'/workers/services/pulbase-staging','worker-script':'/workers/scripts/pulbase-staging','asset-upload':'/workers/assets/upload','token-verification':'/user/tokens/verify'};
  const endpoints=Object.entries(paths).filter(([,path])=>primary.includes(path)).map(([label])=>label);
- const category=/required secrets have not been set|inherit binding.+invalid/i.test(primary)?'missing-secret':/Authentication error|Unauthorized|Forbidden|permission|\b10000\b/i.test(primary)?'authorization':/Unknown argument|invalid.+config|configuration.+invalid/i.test(primary)?'configuration':/fetch failed|ENOTFOUND|ECONNRESET|ETIMEDOUT/i.test(primary)?'connection':apiCodes.includes(10021)?'script-validation':'command-failed';
+ const category=apiCodes.includes(10002)?'cloudflare-internal':/required secrets have not been set|inherit binding.+invalid/i.test(primary)?'missing-secret':/Authentication error|Unauthorized|Forbidden|permission|\b10000\b/i.test(primary)?'authorization':/Unknown argument|invalid.+config|configuration.+invalid/i.test(primary)?'configuration':/fetch failed|ENOTFOUND|ECONNRESET|ETIMEDOUT/i.test(primary)?'connection':apiCodes.includes(10021)?'script-validation':'command-failed';
  const hints=Object.entries({'durable-objects':/durable object|migration/i,'d1-binding':/\bD1\b|database/i,'r2-binding':/\bR2\b|bucket/i,'analytics-binding':/analytics engine|analytics_engine/i,'assets':/asset|upload-session/i,'runtime-startup':/Uncaught|TypeError|ReferenceError|startup/i}).filter(([,pattern])=>pattern.test(primary)).map(([name])=>name);
  return {category,apiCodes,endpoints,hints};
 }
 export function sanitizeCommandFailure(value){
  if(!value)return null;
- const categories=['missing-secret','authorization','configuration','connection','command-failed','timeout','start-failed','script-validation'];
+ const categories=['cloudflare-internal','missing-secret','authorization','configuration','connection','command-failed','timeout','start-failed','script-validation'];
  return {phase:['worker','pages'].includes(value.phase)?value.phase:'unknown',exitCode:Number.isSafeInteger(value.exitCode)?value.exitCode:null,
   category:categories.includes(value.category)?value.category:'command-failed',
   apiCodes:Array.isArray(value.apiCodes)?value.apiCodes.filter(v=>Number.isSafeInteger(v)&&v>=100&&v<=99999999).slice(0,8):[],
