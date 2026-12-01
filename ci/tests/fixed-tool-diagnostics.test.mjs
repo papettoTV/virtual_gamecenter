@@ -19,3 +19,21 @@ test('元のCFエラーと後続の認証ハンドラ失敗を混同せず、固
  const r=safeToolDiagnostics('D1 Database\n[ERROR] /workers/scripts/pulbase-staging failed: Uncaught TypeError private-value [code: 10021]\n[ERROR] /user/tokens/verify Authentication error [code: 10000]');
  assert.equal(r.category,'script-validation');assert.deepEqual(r.apiCodes,[10021]);assert.deepEqual(r.endpoints,['worker-script']);assert.deepEqual(r.hints,['runtime-startup']);assert.ok(!JSON.stringify(r).includes('private'));
 });
+
+
+test('複数ERROR区画のAPI内部エラーを保持し、後続の認証失敗と秘密値を除く', () => {
+ const output = [
+  '[ERROR] A request to /accounts/private-account/workers/scripts/pulbase-staging/versions failed.',
+  '[ERROR] An unknown error has occurred. [code: 10002] private-response',
+  '[ERROR] /user/tokens/verify Authentication error [code: 10000] private-token',
+ ].join('\n');
+ const diagnostic = safeToolDiagnostics(output, ['private-token']);
+ assert.deepEqual(diagnostic, {
+  category: 'cloudflare-internal', apiCodes: [10002], endpoints: ['worker-script'], hints: [],
+ });
+ const report = failureReport({phase:'publication',sha:'a'.repeat(40),
+  operationStatus:{workerOutcome:'unknown',commandFailure:{phase:'worker',exitCode:1,...diagnostic}}});
+ assert.equal(report.commandFailure.category, 'cloudflare-internal');
+ assert.deepEqual(report.commandFailure.apiCodes, [10002]);
+ assert.ok(!JSON.stringify(report).includes('private'));
+});
