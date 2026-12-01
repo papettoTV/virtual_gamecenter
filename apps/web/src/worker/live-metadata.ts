@@ -12,12 +12,13 @@ export function rewriteLivePage(shell: Response, url: URL): Response {
   canonical.searchParams.set("game", game.id); canonical.searchParams.set("watch", "1");
   const title = `${game.title}の観戦 | PULBASE`;
   const description = "この筐体のプレイを観戦できます。開始前・終了後は筐体の状況をご案内します。";
-  const metadata = `<title>${escape(title)}</title><meta name="description" content="${escape(description)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${escape(canonical.href)}">${socialImageMetadata(game.id, url.origin)}<meta name="twitter:card" content="summary_large_image">`;
+  const metadata = `<link rel="canonical" href="${escape(canonical.href)}"><title>${escape(title)}</title><meta name="description" content="${escape(description)}"><meta property="og:title" content="${escape(title)}"><meta property="og:description" content="${escape(description)}"><meta property="og:type" content="website"><meta property="og:url" content="${escape(canonical.href)}">${socialImageMetadata(game.id, url.origin)}<meta name="twitter:card" content="summary_large_image">`;
   const headers = new Headers(shell.headers);
   for (const key of ["content-length", "etag", "last-modified", "content-encoding"]) headers.delete(key);
   headers.set("Cache-Control", "no-store");
   return new HTMLRewriter()
-    .on('title, meta[name="description"], meta[property^="og:"], meta[name^="twitter:"]', { element(element) { element.remove(); } })
+    .on('title, meta[name="description"], meta[property^="og:"], meta[name^="twitter:"], link[rel="canonical"]', { element(element) { element.remove(); } })
+    .on("#home-initial", { element(element) { element.remove(); } })
     .on("head", { element(element) { element.append(metadata, { html: true }); } })
     .transform(new Response(shell.body, { status: shell.status, headers }));
 }
