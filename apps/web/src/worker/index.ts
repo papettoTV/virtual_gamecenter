@@ -23,6 +23,7 @@ import { activateSessionSweeps } from "./session-maintenance";
 import { handleOperatorRequest } from "./operator-dashboard";
 import { handleFeedback } from "./feedback";
 import { publicGuideResponse } from "./public-guides";
+import { routePublicShell } from "./public-shell";
 import { settleStartAttempts, recordStartSloCoverage } from "./start-slo";
 
 export { CabinetRoom, AbuseGuard };
@@ -181,7 +182,9 @@ const handler = {
       return Response.json({ ok: true, runtime: "cloudflare-workers" });
     }
 
-    const assets = await env.ASSETS.fetch(request);
+    const assetRequest = request.method === "HEAD" ? new Request(request, { method: "GET" }) : request;
+    const assets = await routePublicShell(await env.ASSETS.fetch(assetRequest), url, publicBeta);
+    if (request.method === "HEAD") return new Response(null, { status: assets.status, headers: assets.headers });
     if (request.method === "GET" && /^\/cabinets\/[^/]+$/.test(url.pathname) && assets.headers.get("content-type")?.includes("text/html")) return rewriteLivePage(assets, url);
     return rewriteBrandPage(assets, url);
   },

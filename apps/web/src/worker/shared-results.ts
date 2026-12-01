@@ -178,10 +178,12 @@ export function rewriteResultPage(shell: Response, result: SharedResult, origin:
   const headers = new Headers(shell.headers);
   for (const header of ["content-length", "etag", "last-modified", "content-encoding"]) headers.delete(header);
   headers.set("Cache-Control", "no-store");
+  headers.set("X-Robots-Tag", "noindex, follow");
   headers.set("X-Content-Type-Options", "nosniff");
   return new HTMLRewriter()
     .on('title, meta[name="description"], meta[property^="og:"], meta[name^="twitter:"], link[rel="canonical"]', { element(element) { element.remove(); } })
     .on("head", { element(element) { element.append(metadata, { html: true }); } })
+    .on("#home-initial", { element(element) { element.remove(); } })
     .on("body", { element(element) {
       const presentation = presentResult(result);
       element.prepend(`<main id="result-preview" style="max-width:760px;margin:40px auto;padding:24px;font-family:system-ui"><h1>${escapeHtml(presentation.title)} ${escapeHtml(presentation.headline)}</h1>${presentation.details.map(detail => `<p>${escapeHtml(detail)}</p>`).join("")}<p>${escapeHtml(result.playerName)} / ${escapeHtml(result.createdAt)}</p><p>プレイ終了時の記録です。リプレイ映像ではありません。</p><a href="/?game=${encodeURIComponent(result.gameId)}">自分も挑戦</a> · <a href="/">開催中のライブを見る</a></main>`, { html: true });

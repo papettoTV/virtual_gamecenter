@@ -17,10 +17,23 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://pulbase.com/brand/social-card.png" />
-    <title>PULBASE | Game Center Online</title>
+    <link rel="canonical" href="https://pulbase.com/" />
+    <title>PULBASE（パルベース）| オンラインゲームセンター</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" data-pulbase-shell="true">
+      <main id="home-initial" style="max-width:960px;margin:40px auto;padding:24px;font-family:system-ui">
+        <h1>PULBASE（パルベース）</h1>
+        <p>PULBASEは、ライブ観戦から始まるオンラインゲームセンターです。</p>
+        <nav aria-label="サイト案内"><a href="/about">PULBASEとは</a> · <a href="/guide">はじめての方へ</a></nav>
+        <h2>ゲーム紹介</h2>
+        <ul>
+          <li><a href="/games/buzz-barrier">BUZZ BARRIERの遊び方</a></li>
+          <li><a href="/games/dot-wave">DOT WAVEの遊び方</a></li>
+          <li><a href="/games/deep-sea-salvage">DEEP SEA SALVAGEの遊び方</a></li>
+        </ul>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

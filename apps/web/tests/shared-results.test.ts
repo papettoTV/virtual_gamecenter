@@ -129,7 +129,7 @@ describe("result page metadata", () => {
     expect(metadata).not.toContain("<script>");
     expect(metadata).toContain("&lt;script&gt;alert(&quot;owner&quot;)&lt;/script&gt;&amp;");
     expect(metadata).toContain("https://example.test/social/buzz-barrier-ogp-v3.jpg");
-    const shell = new Response('<html><head><title>Old</title><meta property="og:title" content="Old"><meta name="description" content="Old"></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>', {
+    const shell = new Response('<html><head><title>Old</title><meta property="og:title" content="Old"><meta name="description" content="Old"></head><body><div id="root"><main id="home-initial">トップ本文</main></div><script type="module" src="/assets/app.js"></script></body></html>', {
       headers: { "Content-Type": "text/html", ETag: "old", "Content-Length": "999" },
     });
     const response = rewriteResultPage(shell, result, "https://example.test");
@@ -137,6 +137,9 @@ describe("result page metadata", () => {
     expect(html.match(/property="og:title"/g)).toHaveLength(1);
     expect(html).not.toContain("Old");
     expect(html).toContain('<div id="root"></div>');
+    expect(html).not.toContain("home-initial");
+    expect(html).not.toContain("トップ本文");
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex, follow");
     expect(html).toContain('src="/assets/app.js"');
     expect(html).not.toContain(ownerId);
     expect(response.headers.get("etag")).toBeNull();
