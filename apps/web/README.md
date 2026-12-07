@@ -13,6 +13,8 @@
 
 公開準備の優先順位は、リポジトリの`docs/production-launch-checklist.md`を参照してください。
 
+通常の本番公開は手動のCLIデプロイではなく、GitHub Actionsで検証公開と回帰を通過した候補を承認して行います。承認期限と候補の再発行は[本番リリース手順](../../docs/production-one-approval-cd.md#通常リリース)を参照してください。
+
 ## ローカル開発
 
 初回のみ依存パッケージを準備します。`npm run dev` / `npm start`では、起動前にローカルD1の未適用マイグレーションを自動適用します。
