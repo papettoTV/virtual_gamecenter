@@ -3,6 +3,7 @@ const alias = 'https://virtual-gamecenter.pages.dev';
 const sha = /^[a-f0-9]{40}$/;
 
 const cases = [
+  [origin, '/', 200, true, 'navigation'],
   [origin, '/', 200, true],
   [alias, '/', 401, true],
   [origin, '/api/health', 200],
@@ -16,18 +17,19 @@ const cases = [
 
 export async function checkPublicProductionHttp(revision, request = fetch) {
   if (!sha.test(revision ?? '')) throw Error('本番HTTP回帰のSHAが不正です。');
-  await Promise.all(cases.map(async ([host, path, status, checkRevision]) => {
+  await Promise.all(cases.map(async ([host, path, status, checkRevision, kind = 'release-check']) => {
     const url = new URL(path, host);
-    url.searchParams.set('release-check', revision);
+    if (kind === 'release-check') url.searchParams.set('release-check', revision);
     const response = await request(url, {
       method: 'GET', redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15000),
+      ...(kind === 'navigation' ? { headers: { Accept: 'text/html' } } : {}),
     });
     try {
       if (response.status !== status
         || (status === 401 && !/^Basic\b/i.test(response.headers.get('www-authenticate') ?? ''))
         || (checkRevision && (response.headers.get('x-pulbase-revision') !== revision
           || response.headers.get('x-pulbase-gateway-revision') !== revision))) {
-        throw Error('本番HTTP回帰が不合格です（' + host + path + '）。');
+        throw Error('本番HTTP回帰が不合格です（' + host + path + ' ' + kind + '）。');
       }
     } finally {
       await response.body?.cancel();
