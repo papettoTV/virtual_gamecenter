@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import "../styles.css";
+import "./features/game/game-selection.css";
 
 function redirectLegacyLocalUrl(): boolean {
   if (window.location.protocol === "file:") {
