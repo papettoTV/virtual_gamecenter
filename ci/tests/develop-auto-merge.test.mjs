@@ -13,6 +13,7 @@ test('developの初回レビュー完了イベント・専用フラグ・固定�
  assert.equal(context(env).environment,'automation');
  assert.throws(()=>context({...env,EXPECTED_CONTROL_SHA:'2c883a1cdd961510a0557742f74294739752f445'}));
  assert.throws(()=>context({...env,EXPECTED_CONTROL_SHA:'cc46fbb5d38c016ada3a137366acc6e7b6c5d7d2'}));
+ assert.throws(()=>context({...env,EXPECTED_CONTROL_SHA:'fb366c77da36830d4e3d49d6813a46a4566967bf'}));
  for(const patch of [{GITHUB_REF:'refs/heads/main'},{GITHUB_REF:'refs/heads/ci-control'},{GITHUB_EVENT_NAME:'workflow_dispatch'},{GITHUB_RUN_ATTEMPT:'2'},{SOURCE_ATTEMPT:'2'},{PULBASE_DEVELOP_AUTO_MERGE_ENABLED:'false'},{EXPECTED_CONTROL_SHA:head},{REVIEW_RUN_ID:'90\nanything'}])assert.throws(()=>context({...env,...patch}));
 });
 test('書込transportは同じPR・headのsquashだけを許し、main更新・dispatch・別PR・forceを拒否する',async()=>{
@@ -24,7 +25,7 @@ test('書込transportは同じPR・headのsquashだけを許し、main更新・d
  await assert.rejects(bad('GET','branches/develop/protection'),e=>!e.message.includes('dummy-key'));
 });
 test('設定版の同一時刻だけをUTCへ正規化し、保護内容は保持する',async()=>{
- for(const stamp of ['2026-11-23T20:39:12.584Z','2026-11-24T05:39:12.584+09:00','2026-11-23T15:39:12.584-05:00']){
+ for(const stamp of [RULE_VERSIONS.ciControl,'2026-12-09T06:32:21.191+09:00','2026-12-08T16:32:21.191-05:00']){
   const original={updated_at:stamp,bypass_actors:[{actor_id:1}],enforcement:'active'};
   const api=protectionVersionApi(async()=>original);
   const normalized=await api('rulesets/25676153');
@@ -33,10 +34,10 @@ test('設定版の同一時刻だけをUTCへ正規化し、保護内容は保�
   assert.equal(original.updated_at,stamp);
   assert.equal(await api('environments/staging'),original);
  }
- for(const stamp of [undefined,'2026-11-19T22:57:43.361','2026-11-19T22:57:43.3610001Z','2026-02-30T00:00:00Z','2026-11-19T24:00:00Z','2026-11-23T20:39:12.584Zextra']){
+ for(const stamp of [undefined,'2026-11-19T22:57:43.361','2026-11-19T22:57:43.3610001Z','2026-02-30T00:00:00Z','2026-11-19T24:00:00Z','2026-12-08T21:32:21.191Zextra']){
   await assert.rejects(protectionVersionApi(async()=>({updated_at:stamp}))('rulesets/25676153'));
  }
- const changed=await protectionVersionApi(async()=>({updated_at:'2026-11-24T05:39:12.585+09:00'}))('rulesets/25676153');
+ const changed=await protectionVersionApi(async()=>({updated_at:'2026-12-09T06:32:21.192+09:00'}))('rulesets/25676153');
  assert.notEqual(changed.updated_at,RULE_VERSIONS.ciControl);
 });
 function fixture(){
