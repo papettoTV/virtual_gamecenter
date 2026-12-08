@@ -380,14 +380,19 @@ test('Cloudflare切り戻しは既知のPages IDとWorkerバージョンだけ�
 });
 
 test('本番HTTPは公開URL・別名・運営者保護・SHAを確認し、ブラウザはサンドボックスで8件だけ実施する', async () => {
-  const paths = [];
-  const request = async url => {
-    paths.push(url.pathname);
+  const requests = [];
+  const request = async (url, options) => {
+    requests.push({ url, options });
     return new Response(null, { status: url.hostname.endsWith('.pages.dev') || url.pathname.includes('operator') ? 401 : 200,
       headers: { 'www-authenticate': 'Basic realm="test"', 'x-pulbase-revision': revision, 'x-pulbase-gateway-revision': revision } });
   };
   await checkPublicProductionHttp(revision, request);
-  assert.equal(paths.length, 10);
+  assert.equal(requests.length, 11);
+  const ordinary = requests.filter(({ url }) => url.search === '');
+  assert.equal(ordinary.length, 1);
+  assert.equal(ordinary[0].url.href, 'https://pulbase.com/');
+  assert.equal(ordinary[0].options.headers.Accept, 'text/html');
+  assert.ok(requests.filter(({ url }) => url.search !== '').every(({ url }) => url.searchParams.get('release-check') === revision));
   await assert.rejects(checkPublicProductionHttp(revision, async () => new Response()));
   const result = await checkPublicProductionBrowser(revision, { command: async (tool, args, options) => {
     assert.equal(tool, 'playwright');
@@ -399,6 +404,24 @@ test('本番HTTPは公開URL・別名・運営者保護・SHAを確認し、ブ�
   } });
   assert.equal(result, 8);
 });
+
+for (const gatewayRevision of [mainSha, null]) {
+  test('クエリ付きのSHAが一致しても通常トップのPages SHAが古いか欠けていれば拒否する: ' + (gatewayRevision ? '古い' : '欠落'), async () => {
+    const request = async url => {
+      const headers = new Headers({
+        'www-authenticate': 'Basic realm="test"',
+        'x-pulbase-revision': revision,
+        'x-pulbase-gateway-revision': revision,
+      });
+      if (url.href === 'https://pulbase.com/') {
+        if (gatewayRevision) headers.set('x-pulbase-gateway-revision', gatewayRevision);
+        else headers.delete('x-pulbase-gateway-revision');
+      }
+      return new Response(null, { status: url.hostname.endsWith('.pages.dev') || url.pathname.includes('operator') ? 401 : 200, headers });
+    };
+    await assert.rejects(checkPublicProductionHttp(revision, request), /pulbase\.com\/ navigation/);
+  });
+}
 
 test('本番ブラウザ失敗は固定ケース・端末・分類・行だけを残し、公開を切り戻す', async t => {
   const f = await fixture(t);
