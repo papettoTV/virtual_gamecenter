@@ -1,0 +1,17 @@
+/* Protect nearby labels as well as controls in normal and expanded play.
+   Do not disable selection on the surrounding arcade/account pages. */
+:is(#game-screen, main.dot-wave, .dot-cabinet-bar) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Explicit descendants restore Safari's inherited selection/callout behavior.
+   Shared text and URLs must remain copyable even inside a game screen. */
+:is(#game-screen, main.dot-wave, .dot-cabinet-bar, .share-dialog)
+  :is(input, textarea, [contenteditable]:not([contenteditable="false"]),
+      [contenteditable]:not([contenteditable="false"]) *, .share-url, .share-url *) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
