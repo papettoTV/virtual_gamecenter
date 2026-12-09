@@ -9,9 +9,11 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(async () => { await new Promise(resolve => setTimeout(resolve, 200)); });
 const key = (index: number) => index.toString(16).padStart(64, "0");
 const guard = () => env.ABUSE_GUARDS.getByName(`test:${crypto.randomUUID()}`);
+const budgetMinute = Date.UTC(2026, 0, 15, 12, 0);
 
 describe("distributed abuse guard", () => {
   it("shares actor budgets across request sources and persists decisions", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(budgetMinute);
     const name = `test:${crypto.randomUUID()}`;
     const first = env.ABUSE_GUARDS.getByName(name);
     const results = await Promise.all(Array.from({ length: 12 }, () => first.consume("bootstrap", key(1), key(1), false)));
@@ -20,16 +22,29 @@ describe("distributed abuse guard", () => {
     expect((await first.consume("bootstrap", key(2), key(2), false)).success).toBe(true);
   });
   it("bounds distributed anonymous traffic with the shared shard budget", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(budgetMinute);
     const instance = guard();
     const results = await Promise.all(Array.from({ length: 64 }, (_, index) => instance.consume("bootstrap", key(index + 1))));
     expect(results.filter(result => result.success)).toHaveLength(60);
     expect(results.filter(result => !result.success).every(result => result.retryAfter > 0)).toBe(true);
   });
-  it("shares a verified player budget independently of IP and does not double-charge the shard", async () => {
+  it.each([0, 59_999])("shares a verified player budget independently of IP and does not double-charge the shard at minute offset %i", async offset => {
+    // Awaiting RPCs must not move these requests into a different minute bucket.
+    vi.spyOn(Date, "now").mockReturnValue(budgetMinute + offset);
     const instance = guard();
     for (let index = 0; index < 10; index += 1) expect((await instance.consume("auth", key(999), key(999), false)).success).toBe(true);
     expect((await instance.consume("auth", key(999), key(999), false)).success).toBe(false);
+    expect((await instance.consume("auth", key(2), key(999), false)).success).toBe(false);
+    expect((await instance.consume("auth", key(999), key(2), false)).success).toBe(true);
     expect((await instance.consume("auth", key(1))).success).toBe(true);
+  });
+  it("allows the next auth request when the minute changes between the tenth and eleventh requests", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(budgetMinute + 59_999);
+    const instance = guard();
+    for (let index = 0; index < 10; index += 1) expect((await instance.consume("auth", key(999), key(999), false)).success).toBe(true);
+    expect(await instance.consume("auth", key(999), key(999), false)).toEqual({ success: false, retryAfter: 1 });
+    clock.mockReturnValue(budgetMinute + 60_000);
+    expect(await instance.consume("auth", key(999), key(999), false)).toEqual({ success: true, retryAfter: 0 });
   });
   it("limits one address and player across different cabinets and releases capacity idempotently", async () => {
     const instance = guard();
