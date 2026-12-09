@@ -1483,6 +1483,9 @@ export function mountGame(context) {
   }
 
   function updateCabinetUi() {
+    // Admission can arrive after READY is shown. Publish role changes even
+    // while animation frames are suspended; start controls must not await draw().
+    updateLiveShareContext();
     const statusLabels = {
       empty: "空き",
       occupied: "開始待ち",

@@ -155,6 +155,27 @@ describe("BUZZ BARRIER instance lifecycle", () => {
     instance.dispose();
   });
 
+  it("publishes late admission and role changes without waiting for a render frame", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    Object.assign(keyboard, { setTimeout, clearTimeout });
+    mocks.delayed = true;
+    Object.assign(window.location, { pathname: "/cabinets/selected" });
+    const instance = mountGame({ game: BUZZ_BARRIER, lifetime: new GameLifetime() });
+    const prepared = instance.prepareSolo?.();
+    await vi.advanceTimersByTimeAsync(6000);
+    await prepared;
+    expect(mocks.setLiveContext).toHaveBeenLastCalledWith(expect.objectContaining({ role: "spectator", phase: "ready" }));
+    // RAF callbacks deliberately remain queued: admission must not depend on
+    // canvas rendering, which can be suspended independently of the socket.
+    expect(frames.size).toBe(1);
+    mocks.receive!({ type: "joinedCabinet", role: "player" });
+    expect(mocks.setLiveContext).toHaveBeenLastCalledWith(expect.objectContaining({ cabinetId: "selected", role: "player", phase: "ready" }));
+    mocks.receive!({ type: "roleChanged", role: "spectator" });
+    expect(mocks.setLiveContext).toHaveBeenLastCalledWith(expect.objectContaining({ role: "spectator", phase: "ready" }));
+    expect(mocks.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "startSolo" }));
+    instance.dispose();
+  });
+
   it("does not create a replacement cabinet when disposed during delayed preparation", async () => {
     vi.useFakeTimers();
     Object.assign(keyboard, { setTimeout, clearTimeout });
