@@ -46,6 +46,13 @@ for (const leaveBeforeAdmission of [false, true]) {
     hold = false;
     buffered.splice(0).forEach(deliver => deliver());
     if (!leaveBeforeAdmission) {
+      const start = page.locator('button[data-ready-start]:visible');
+      const keyboard = page.locator('[data-ready-start-key]:visible');
+      await expect(start.or(keyboard)).toHaveCount(1);
+      if (isMobile) {
+        await expect(start).toHaveCount(1);
+        await expect(page.getByRole('button', { name: 'ゲーム開始', exact: true })).toHaveCount(1);
+      } else await expect(keyboard).toHaveAttribute('data-ready-start-key', 'Space');
       await expect.poll(() => page.evaluate(async () =>
         (await import('/src/features/sharing/share-service.ts')).liveSharing.getSnapshot()?.role)).toBe('player');
       const intent = async () => {
@@ -63,6 +70,7 @@ for (const leaveBeforeAdmission of [false, true]) {
         await page.keyboard.press('Space');
         await gate.locator('.platform-cancel-button').evaluate(button => { button.click(); button.click(); });
         await expect(gate).toBeHidden();
+        await expect(start.or(keyboard)).toHaveCount(1);
         await expect(page).toHaveURL(selected.href);
         await expect(page.locator('.platform-credit-badge')).toHaveText(balance);
         expect(writes).toEqual([]);
