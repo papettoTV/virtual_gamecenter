@@ -99,7 +99,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         (await import('/src/features/sharing/share-service.ts')).liveSharing.getSnapshot()?.phase
       )).toBe('ready');
       await expect(screen).toBeVisible();
-      await expect(screen.locator('canvas')).toBeVisible();
+      await expect(screen.locator('canvas#game')).toBeVisible();
       await expect(screen).toHaveCSS('user-select', 'none');
       await expect(screen.locator('.game-frame')).toHaveCSS('user-select', 'none');
       await expect(screen.locator('.game-version')).toHaveCSS('-webkit-user-select', 'none');
