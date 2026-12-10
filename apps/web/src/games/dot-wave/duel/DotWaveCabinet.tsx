@@ -1,10 +1,10 @@
 import { ResultShareButton } from "../../../features/sharing/ShareActions";
 import { PlatformExperience } from "../../../features/platform/PlatformExperience";
 import type { DotWaveRoster } from "../../../domain/cabinet";
-import { isGameModeAvailable } from "../../../domain/play-mode-policy";
 import MochiDuel from "./MochiDuel";
 import { useDotWaveCabinet } from "./useDotWaveCabinet";
 import { winningMatch } from "../../../features/game/victory-celebration";
+import { AshtrayButton, AshtrayImpact } from "../../../features/platform/ashtray/AshtraySonic";
 
 export default function DotWaveCabinet() {
   const controller = useDotWaveCabinet();
@@ -15,7 +15,9 @@ export default function DotWaveCabinet() {
   const players = d.result && d.resultPlayers ? d.resultPlayers
     : viewingResult && d.room?.dotWaveResultPlayers ? d.room.dotWaveResultPlayers
     : d.room?.dotWavePlayers ? [d.room.dotWavePlayers[0], d.room.dotWavePlayers[1] ?? {name:"CPU",wins:0}] as DotWaveRoster : undefined;
-  const multiplayerAvailable = isGameModeAvailable("versus");
+  const multiplayerAvailable = d.multiplayerAvailable;
+  const result = multiplayerAvailable && Date.now() - d.resultAt >= 2500 ? d.result : null;
+  const ashtray = result && result.matchId === net.matchId && result.winner !== "draw" && result.winner !== d.seat ? result.ashtray : undefined;
   const canChallenge = multiplayerAvailable && net.connected && net.role === "spectator" && !net.matchId && d.room && (["soloPlaying", "challengePending", "versusReady", "versusPlaying", "result"].includes(d.room.status) || (d.room.status === "occupied" && net.latest?.engine.phase === "finished"));
   return <>
     <div className="dot-cabinet-bar dot-wave">
@@ -37,7 +39,18 @@ export default function DotWaveCabinet() {
       holdResult={Boolean(d.result && !net.matchId && net.role === "player")}
       onResultRetry={leaveResult}
       resultShare={resultDraft && <ResultShareButton draft={resultDraft} />}
-      resultPanel={<>{multiplayerAvailable && d.result && Date.now() - d.resultAt >= 2500 && <div className="dot-match-result" role="status"><strong>{d.result.winner === "draw" ? "引き分け" : d.result.winner === d.seat ? "あなたの勝ち！" : "相手の勝ち！"}</strong>{d.rematchPending && <div role="dialog" aria-label="再挑戦の申し込み"><strong>再挑戦の申し込みが来ました</strong><button onClick={() => void respondRematch(true).catch(showError)}>対戦する</button><button onClick={() => void respondRematch(false).catch(showError)}>今回は断る</button></div>}{d.result.winner !== "draw" && d.result.winner !== d.seat && <button disabled={d.busy || d.rematchRequested} onClick={() => void rematch()}>{d.rematchRequested ? "承認待ち" : "再挑戦（1クレジット）"}</button>}<button onClick={leaveResult}>{d.result.winner === d.seat || (d.result.winner === "draw" && d.seat === "host") ? "CPUと対戦し直す" : "観戦に戻る"}</button></div>}</>}
+      resultEffect={multiplayerAvailable && net.matchId && d.ashtrayImpact === net.matchId && <AshtrayImpact key={net.matchId} />}
+      resultReaction={ashtray && <AshtrayButton used={ashtray === "used"} connected={net.connected} onThrow={controller.throwAshtray} />}
+      resultPanel={result && (
+        <div className="dot-match-result">
+          <strong role="status">{result.winner === "draw" ? "引き分け" : result.winner === d.seat ? "あなたの勝ち！" : "相手の勝ち！"}</strong>
+          {d.rematchPending && <div role="dialog" aria-label="再挑戦の申し込み"><strong>再挑戦の申し込みが来ました</strong><button onClick={() => void respondRematch(true).catch(showError)}>対戦する</button><button onClick={() => void respondRematch(false).catch(showError)}>今回は断る</button></div>}
+          {result.winner !== "draw" && result.winner !== d.seat && (
+            <button disabled={d.busy || d.rematchRequested} onClick={() => void rematch()}>{d.rematchRequested ? "承認待ち" : <>再挑戦<span className="dot-rematch-price">（1クレジット）</span></>}</button>
+          )}
+          <button onClick={leaveResult}>{result.winner === d.seat || (result.winner === "draw" && d.seat === "host") ? "CPUと対戦し直す" : "観戦に戻る"}</button>
+        </div>
+      )}
     />
     {!(window.self !== window.top && new URLSearchParams(location.search).get("preview") === "1") && <PlatformExperience standaloneCredits/>}
   </>;

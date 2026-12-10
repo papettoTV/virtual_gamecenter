@@ -45,7 +45,7 @@ vi.mock("../../src/realtime/cabinet-client", () => ({
 }));
 vi.mock("../../src/features/notifications/notifications", () => ({ notifications: { clearScope: vi.fn(), show: vi.fn() } }));
 vi.mock("../../src/features/ranking/ranking-client", () => ({ fetchScoreRanking: vi.fn(), loadRankingWithNotice: vi.fn(), submitRankingEntry: vi.fn() }));
-vi.mock("../../src/features/platform/platform-client", () => ({ ensurePlatformSession: vi.fn(async () => ({})), reservePlayCredit: vi.fn(), releasePlayCredit: vi.fn(), capturePlayCredit: vi.fn() }));
+vi.mock("../../src/features/platform/platform-client", () => ({ ensurePlatformSession: vi.fn(async () => ({})), fetchPlatformBootstrap: vi.fn(async () => ({ availableGameModes: ["solo"] })), reservePlayCredit: vi.fn(), releasePlayCredit: vi.fn(), capturePlayCredit: vi.fn() }));
 vi.mock("../../src/features/engagement/engagement-client", () => ({ recordWatchStarted: vi.fn() }));
 vi.mock("../../src/game-sdk/game-host", () => ({ gameHost: { requestPlay: mocks.requestPlay } }));
 vi.mock("../../src/games/graze-duel/rendering/canvas-renderer", () => ({ createCanvasRenderer: () => ({ render: vi.fn(), dispose: mocks.rendererDispose }) }));

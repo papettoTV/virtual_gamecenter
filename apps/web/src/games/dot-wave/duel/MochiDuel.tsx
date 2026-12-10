@@ -28,7 +28,7 @@ import type { Engine, Phase } from "./engine";
 export type { Engine } from "./engine";
 
 
-export default function MochiDuel({ players, network, sharedAudio, boardNotice, resultPanel, resultShare, onResultRetry, challengeNotice, challengePending = false, holdResult = false, victoryMatch = null, audienceCount = null }: { players?: DotWaveRoster; network?: DuelLink; sharedAudio?: RefObject<DuelAudio | null>; boardNotice?: ReactNode; resultPanel?: ReactNode; resultShare?: ReactNode; onResultRetry?: () => void; challengeNotice?: ReactNode; holdResult?: boolean; victoryMatch?: string | null; audienceCount?: number | null; challengePending?: boolean } = {}) {
+export default function MochiDuel({ players, network, sharedAudio, boardNotice, resultPanel, resultShare, resultReaction, resultEffect, onResultRetry, challengeNotice, challengePending = false, holdResult = false, victoryMatch = null, audienceCount = null }: { players?: DotWaveRoster; network?: DuelLink; sharedAudio?: RefObject<DuelAudio | null>; boardNotice?: ReactNode; resultPanel?: ReactNode; resultShare?: ReactNode; resultReaction?: ReactNode; resultEffect?: ReactNode; onResultRetry?: () => void; challengeNotice?: ReactNode; holdResult?: boolean; victoryMatch?: string | null; audienceCount?: number | null; challengePending?: boolean } = {}) {
   const engine = useRef(fresh(network?.matchId ? "online" : "cpu"));
   const ownSound = useRef<DuelAudio | null>(null);
   const sound = sharedAudio ?? ownSound;
@@ -455,6 +455,7 @@ export default function MochiDuel({ players, network, sharedAudio, boardNotice, 
           {localParticipant && hasSpectatorPeak(presence.peak) && <p className="spectator-result-caption">最大同時観戦 {presence.peak}人</p>}
           {cleared && !replica && !holdResult && e.score && <DotWaveRanking score={e.score} elapsedTimeMs={e.elapsedPlayMs ?? 1} playerName={name(0)} />}
           {resultPanel}
+          {resultReaction}
         </>} share={resultShare} actions={<>
           {!replica && !network?.matchId && (!holdResult || onResultRetry) && <button className="duel-primary" onClick={() => {
             sound.current?.stop(); heldInputs.current.forEach(held => held.clear());
@@ -466,6 +467,7 @@ export default function MochiDuel({ players, network, sharedAudio, boardNotice, 
         {next && !holdResult && !replica && !network?.matchId && <button className="duel-primary" disabled={Boolean(network && !network.connected)} onClick={nextStage}>NEXT / {CPU_STAGES[next].label}へ</button>}
       </div>}
 
+      {e.phase === "finished" && resultEffect}
     </section>
     {e.phase !== "paused" && <p className="duel-feedback dot-sr-only" role="status">{replica && viewSide === null ? e.phase === "intro" ? "プレイヤーの開始を待っています。" : "観戦中" : warning ? `${name(warning.side)}：${warning.message} 自分の番までリズムを聞こう。` : e.feedback || "相手の攻撃をよく聞いて、自分の番にリズムを返そう。"}</p>}
     <div className="duel-controls" hidden={e.phase === "finished" && !next}>{e.phase === "playing" && challengePending && <span className="duel-challenge-indicator" role="status">対戦申込あり · 一時停止で確認</span>}<button className="duel-sound-toggle" aria-label={sound.current?.audible ? "音を消す" : "音を出す"} aria-pressed={Boolean(sound.current?.audible)} onClick={() => void toggleSound().catch(() => { notifications.show({ id: "game-audio", scope: "dot-wave", type: "error", message: "音を開始できませんでした。スピーカーをもう一度押してください。" }); render(); })}><BattleIcon kind={sound.current?.audible ? "sound" : "sound-off"}/></button>{([0, 1] as Side[]).filter((side) => e.mode === "local" || side === viewSide).map((side) => <button key={side} aria-label={`${name(side)}のリズムボタン`} className={`duel-tap player-${side} ${e.phase === "playing" && cue.next === side && cue.current !== side ? "is-upcoming" : ""} ${currentActor !== side ? "is-waiting" : ""} ${warning?.side === side ? "is-wrong-turn" : ""}`} disabled={e.phase !== "playing" || Boolean(network && (!network.connected || (network.startsAt && network.now() < network.startsAt)))} onPointerDown={(event) => { if (!event.isPrimary || event.button !== 0) return; event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); press(side, `pointer-${event.pointerId}`); }} onPointerUp={event => lift(side, `pointer-${event.pointerId}`)} onPointerCancel={event => lift(side, `pointer-${event.pointerId}`)} onLostPointerCapture={event => lift(side, `pointer-${event.pointerId}`)} onClick={(event) => { if (event.detail === 0) { press(side, "accessible"); lift(side, "accessible"); } }}><BattleIcon kind={warning?.side === side ? "wait" : "tap"}/><small>{network || e.mode === "cpu" ? "SPACE / F" : side === 0 ? "F" : "J"}</small></button>)}</div>

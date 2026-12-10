@@ -155,6 +155,7 @@ it.each(["buzz-barrier", "dot-wave", "deep-sea-salvage"])("prevents anonymous sp
     { type: "gameMotionFrame", seq: 900, frame: { injected: true } },
     { type: "dotWaveResult", matchId: "other-match", hp: [0, 0], turn: 99 },
     { type: "dotWaveReturn", matchId: "other-match" },
+    { type: "throwAshtray", matchId: "other-match" },
     { type: "requestChallenge", reservationId }, { type: "cancelChallenge" },
     { type: "respondChallenge", accept: true },
     { type: "versusReady", matchId: "other-match" },
@@ -342,9 +343,10 @@ it("cancels reservations and releases an unstarted match when a participant disc
   await expect.poll(async () => (await env.DB.prepare("SELECT status FROM credit_reservations WHERE id = ?").bind(challenge).first<{ status: string }>())?.status).toBe("released");
 });
 
-for (const winner of ["host", "challenger"] as const) it(`charges only the losing ${winner === "host" ? "challenger" : "host"} for an approved rematch and synchronizes its countdown`, async () => {
+for (const winner of ["host", "challenger"] as const) it(`charges only the losing ${winner === "host" ? "challenger" : "host"} for an approved rematch and preserves the cabinet's ashtray inventory`, async () => {
   const cabinet = crypto.randomUUID(), hostCookie = await player(), guestCookie = await player();
   const host = await connect(hostCookie, cabinet), guest = await connect(guestCookie, cabinet, true);
+  const viewer = await connect(await player(), cabinet, true);
   const solo = await reserve(hostCookie, cabinet, "solo"); await capture(hostCookie, solo);
   host.send({ type: "startSolo", reservationId: solo }); await host.next("dotWaveSoloStarted");
   const challenge = await reserve(guestCookie, cabinet, "challenge");
@@ -354,9 +356,34 @@ for (const winner of ["host", "challenger"] as const) it(`charges only the losin
   await capture(guestCookie, challenge);
   host.send({ type: "versusReady", matchId: first.matchId }); guest.send({ type: "versusReady", matchId: first.matchId });
   await host.next("versusCountdown"); await guest.next("versusCountdown");
+  guest.send({ type: "throwAshtray", matchId: first.matchId });
+  guest.send({ type: "clockPing", sentAt: 10 }); await guest.next("clockPong");
+  expect(host.messages.some(message => message.type === "ashtrayImpact")).toBe(false);
   host.send({ type: "dotWaveResult", matchId: first.matchId, hp: winner === "host" ? [90, 0] : [0, 90], turn: 2 });
-  await host.next("versusResult"); await guest.next("versusResult");
   const loser = winner === "host" ? guest : host, victor = winner === "host" ? host : guest;
+  expect(await loser.next("versusResult")).toMatchObject({ winner, ashtray: "ready" });
+  const victory = await victor.next("versusResult");
+  expect(victory.winner).toBe(winner);
+  expect(victory).not.toHaveProperty("ashtray");
+  const throwRequest = { type: "throwAshtray", matchId: first.matchId } as const;
+  victor.send(throwRequest);
+  viewer.send(throwRequest);
+  loser.send({ ...throwRequest, matchId: "previous-match" });
+  for (const connection of [victor, viewer, loser]) {
+    connection.send({ type: "clockPing", sentAt: 11 });
+    await connection.next("clockPong", message => message.sentAt === 11);
+    expect(connection.messages.some(message => message.type === "ashtrayUsed" || message.type === "ashtrayImpact")).toBe(false);
+  }
+  loser.send(throwRequest);
+  loser.send(throwRequest);
+  expect(await loser.next("ashtrayUsed")).toMatchObject({ matchId: first.matchId });
+  expect(await loser.next("ashtrayUsed")).toMatchObject({ matchId: first.matchId });
+  expect(await victor.next("ashtrayImpact")).toMatchObject({ matchId: first.matchId });
+  for (const connection of [victor, viewer, loser]) {
+    connection.send({ type: "clockPing", sentAt: 12 });
+    await connection.next("clockPong", message => message.sentAt === 12);
+    expect(connection.messages.some(message => message.type === "ashtrayImpact")).toBe(false);
+  }
   const cookie = winner === "host" ? guestCookie : hostCookie;
   const reservationId = await reserve(cookie, cabinet, "rematch");
   loser.send({ type: "requestRematch", matchId: first.matchId, reservationId });
@@ -375,6 +402,13 @@ for (const winner of ["host", "challenger"] as const) it(`charges only the losin
   const countdown = await loser.next("versusCountdown");
   expect(countdown.startsAt).toBeGreaterThanOrEqual(before + 3000);
   expect((await victor.next("versusCountdown")).startsAt).toBe(countdown.startsAt);
+  host.send({ type: "dotWaveResult", matchId: paid.matchId, hp: winner === "host" ? [90, 0] : [0, 90], turn: 2 });
+  expect(await loser.next("versusResult")).toMatchObject({ winner, ashtray: "used" });
+  await victor.next("versusResult");
+  loser.send({ type: "throwAshtray", matchId: paid.matchId });
+  await loser.next("ashtrayUsed");
+  victor.send({ type: "clockPing", sentAt: 13 }); await victor.next("clockPong");
+  expect(victor.messages.some(message => message.type === "ashtrayImpact")).toBe(false);
 });
 
 it("accepts a challenge from the solo score screen without starting the next solo game", async () => {
@@ -415,7 +449,17 @@ it('shares names and champion streaks, preserves draws, transfers the crown and 
     host.send({type:'versusReady',matchId}); guest.send({type:'versusReady',matchId});
     await host.next('versusCountdown'); await guest.next('versusCountdown');
     host.send({type:'dotWaveResult',matchId,hp,turn:20});
-    await host.next('versusResult'); await guest.next('versusResult');
+    const hostResult = await host.next('versusResult');
+    const guestResult = await guest.next('versusResult');
+    if (hp[0] === hp[1]) {
+      expect(hostResult).not.toHaveProperty("ashtray");
+      expect(guestResult).not.toHaveProperty("ashtray");
+      guest.send({ type: "throwAshtray", matchId });
+      guest.send({ type: "clockPing", sentAt: 21 });
+      await guest.next("clockPong", message => message.sentAt === 21);
+      expect(guest.messages.some(message => message.type === "ashtrayUsed")).toBe(false);
+      expect(host.messages.some(message => message.type === "ashtrayImpact")).toBe(false);
+    }
     const result = await watcher.next('cabinetState',m=>m.state.status==='result');
     // Repeated results cannot add wins.
     host.send({type:'dotWaveResult',matchId,hp,turn:20});

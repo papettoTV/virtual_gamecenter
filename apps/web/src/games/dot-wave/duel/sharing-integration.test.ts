@@ -16,7 +16,7 @@ vi.mock("../../../features/notifications/notifications", () => ({
   notifications: { dismiss: vi.fn(), clearScope: vi.fn(), show: vi.fn() },
 }));
 vi.mock("../../../features/platform/platform-client", () => ({
-  fetchPlatformBootstrap: vi.fn(async () => {}),
+  fetchPlatformBootstrap: vi.fn(async () => ({ availableGameModes: ["solo", "versus"] })),
   reservePlayCredit: vi.fn(async () => ({ reservationId: "credit" })),
   capturePlayCredit: vi.fn(async () => ({ status: "captured" })),
   releasePlayCredit: vi.fn(async () => {}),

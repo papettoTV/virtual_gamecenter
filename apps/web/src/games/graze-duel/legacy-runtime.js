@@ -13,6 +13,7 @@ import {
 } from "../../features/ranking/ranking-client";
 import {
   capturePlayCredit,
+  fetchPlatformBootstrap,
   releasePlayCredit,
   reservePlayCredit,
 } from "../../features/platform/platform-client";
@@ -23,6 +24,7 @@ import {
 } from "./core";
 import { createGrazeAudio } from "./audio";
 import { createVictoryCelebration, winningMatch } from "../../features/game/victory-celebration";
+import { createAshtrayPresentation } from "../../features/platform/ashtray/legacy-presentation";
 import { emitGrazeSparks } from "./graze-sparks";
 import { createLevelUpLabel, tickLevelUpLabel } from "./level-up-label";
 import { BUZZ_BARRIER } from "../../domain/game";
@@ -95,7 +97,7 @@ export function mountGame(context) {
   const rankingSubmitList = document.querySelector("#ranking-submit-list");
   const rankingResult = document.querySelector("#ranking-result");
   const rankingList = document.querySelector("#ranking-list");
-  const challengeRequestButton = document.querySelector("#challenge-request");
+  let challengeRequestButton = null;
   const spectatorStatusText = document.querySelector("#spectator-status-text");
   const spectatorViewLabel = document.querySelector("#spectator-view-label");
   const spectatorSwitchPlayer = document.querySelector("#spectator-switch-player");
@@ -106,6 +108,8 @@ export function mountGame(context) {
   const versusPeak = document.querySelector("#buzz-versus-peak");
   const versusStatus = document.querySelector("#versus-status");
   const versusOverlay = document.querySelector("#versus-overlay");
+  const ashtray = createAshtrayPresentation(document.querySelector("#buzz-ashtray-action"), document.querySelector("#buzz-ashtray-effect"));
+  scope.own(ashtray.dispose);
   const versusEyebrow = document.querySelector("#versus-eyebrow");
   const versusTitle = document.querySelector("#versus-title");
   const versusMessage = document.querySelector("#versus-message");
@@ -323,6 +327,7 @@ export function mountGame(context) {
 
   let cabinetSelectionGeneration = 0;
   let soloPlayPending = false;
+  let multiplayerAvailable = false;
 
   const cabinetClient = createCabinetSession({
     gameId: GAME_ID,
@@ -330,6 +335,14 @@ export function mountGame(context) {
     onConnectionChange: (connected) => {
       if (scope.disposed) return;
       cabinetConnected = connected;
+      if (connected && !multiplayerAvailable) {
+        void fetchPlatformBootstrap().then(bootstrap => {
+          if (scope.disposed || !cabinetConnected) return;
+          multiplayerAvailable = bootstrap.availableGameModes?.includes("versus") ?? false;
+          updateChallengeButton();
+        }).catch(() => {});
+      }
+      updateAshtrayButton();
       updateCabinetUi();
       attemptImmediateSpectating();
     },
@@ -365,6 +378,7 @@ export function mountGame(context) {
 
   function resetGame(baseBulletSeed = Math.floor(Math.random() * 0x100000000)) {
     victory.clear();
+    ashtray.clear();
     spectatorPresence.reset();
     pausedForLiveShare = false;
     resultSharing.clear(BUZZ_BARRIER.id);
@@ -649,12 +663,6 @@ export function mountGame(context) {
     });
   }
 
-  if (challengeRequestButton) {
-    scope.listen(challengeRequestButton, "click", () => {
-      openChallengeAction();
-    });
-  }
-
   if (spectatorSwitchPlayer) scope.listen(spectatorSwitchPlayer, "click", () => {
     spectatorPlayerIndex = spectatorPlayerIndex === 0 ? 1 : 0;
     updateSpectatorViewSwitch();
@@ -898,6 +906,7 @@ export function mountGame(context) {
   function showVersusOverlay(title, message, mode) {
     if (versusPeak) versusPeak.hidden = true;
     versusUiMode = mode;
+    updateAshtrayButton();
     versusOverlay?.classList.remove("is-hidden");
     if (versusEyebrow) versusEyebrow.textContent = mode === "resultLoser" || mode === "resultWinner" ? "Result" : "Versus";
     if (versusTitle) versusTitle.textContent = title;
@@ -952,6 +961,7 @@ export function mountGame(context) {
 
   function hideVersusOverlay() {
     versusUiMode = "none";
+    ashtray.clear();
     versusOverlay?.classList.add("is-hidden");
   }
 
@@ -1064,6 +1074,7 @@ export function mountGame(context) {
   function leaveCabinet(updateUrl = true) {
     cabinetSelectionGeneration++;
     victory.clear();
+    hideVersusOverlay();
     if (soundToggle) soundToggle.hidden = true;
     cabinetClient.leave();
     currentCabinetId = null;
@@ -1173,6 +1184,8 @@ export function mountGame(context) {
     if (message.type === "challengeAccepted") {
       if (soundToggle) soundToggle.hidden = false;
       versusMatchId = message.matchId;
+      versusResult = null;
+      ashtray.clear();
       versusSeat = message.seat;
       versusPhase = "accepted";
       pendingChallenge = false;
@@ -1226,6 +1239,18 @@ export function mountGame(context) {
     if (message.type === "versusResult" && message.matchId === versusMatchId) {
       versusStatus?.classList.add("is-hidden");
       showVersusResult(message);
+      return;
+    }
+
+    if (message.type === "ashtrayUsed" && message.matchId === versusMatchId && versusResult?.ashtray === "ready") {
+      versusResult = { ...versusResult, ashtray: "used" };
+      updateAshtrayButton();
+      return;
+    }
+
+    if (message.type === "ashtrayImpact" && message.matchId === versusMatchId
+      && versusPhase === "result" && winningMatch(versusMatchId, versusResult, versusSeat)) {
+      ashtray.play(message.matchId);
       return;
     }
 
@@ -1401,6 +1426,19 @@ export function mountGame(context) {
     return `SCORE ${own?.score ?? 0} - ${opponent?.score ?? 0}`;
   }
 
+  function updateAshtrayButton() {
+    const matchId = versusMatchId;
+    if (versusUiMode !== "resultLoser" || versusPhase !== "result" || !matchId || !versusResult?.ashtray) {
+      ashtray.clearButton();
+      return;
+    }
+    ashtray.showButton(versusResult.ashtray === "used", cabinetConnected, () => {
+      if (versusPhase === "result" && versusMatchId === matchId && versusResult?.ashtray === "ready") {
+        cabinetClient.send({ type: "throwAshtray", matchId });
+      }
+    });
+  }
+
   function startRematchTimer() {
     if (rematchTimer) window.clearInterval(rematchTimer);
     rematchTimer = scope.interval(() => {
@@ -1541,6 +1579,14 @@ export function mountGame(context) {
   }
 
   function updateChallengeButton() {
+    if (multiplayerAvailable && !challengeRequestButton && spectatorBanner) {
+      challengeRequestButton = document.createElement("button");
+      challengeRequestButton.id = "challenge-request";
+      challengeRequestButton.type = "button";
+      spectatorBanner.appendChild(challengeRequestButton);
+      scope.listen(challengeRequestButton, "click", openChallengeAction);
+      scope.own(() => challengeRequestButton.remove());
+    }
     if (!challengeRequestButton) return;
     const challengeOpen = [
       "soloPlaying",
@@ -1550,7 +1596,9 @@ export function mountGame(context) {
       "result",
     ].includes(cabinetState?.status);
     const visible =
-      cabinetRole === "spectator"
+      multiplayerAvailable
+      && cabinetConnected
+      && cabinetRole === "spectator"
       && !isVersusParticipant()
       && challengeOpen;
     challengeRequestButton.classList.toggle("is-hidden", !visible);

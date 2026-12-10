@@ -6,7 +6,6 @@ import { useMobilePlay } from "./use-mobile-play";
 import "./mobile-play.css";
 import "./spectator-presence.css";
 import type { GameDefinition } from "../../domain/game";
-import { isGameModeAvailable } from "../../domain/play-mode-policy";
 import { DebugPanel, getGameUI } from "../../games/ui-registry";
 import { navigate } from "../../shared/navigation";
 import { LiveShareButton, ResultShareButton } from "../sharing/ShareActions";
@@ -45,7 +44,6 @@ export function GameScreen({ game }: GameScreenProps) {
         <button className="spectator-switch-button is-hidden" id="spectator-switch-player" type="button">
           プレイヤーBを見る
         </button>
-        {isGameModeAvailable("versus") && <button id="challenge-request" type="button">1クレジットで対戦申込</button>}
       </div>
       <div className="versus-status is-hidden" id="versus-status" role="status">
         対戦者が待っています。ゲーム停止時に確認できます。
@@ -89,18 +87,22 @@ export function GameScreen({ game }: GameScreenProps) {
         <FrameIntro game={game} />
         <SetIntro game={game} />
         <div className="versus-overlay is-hidden" id="versus-overlay" role="dialog" aria-modal="true">
-          <p className="eyebrow" id="versus-eyebrow">Versus</p>
-          <h2 id="versus-title">対戦</h2>
-          <p id="versus-message" />
-          {game.id === "buzz-barrier" && <p id="buzz-versus-peak" className="spectator-presence-caption" hidden />}
-          <strong className="versus-countdown is-hidden" id="versus-countdown" />
-          <div className="versus-actions">
-            <button id="versus-secondary" type="button">いいえ</button>
-            <button id="versus-danger" className="is-hidden" type="button">拒否する</button>
-            <button id="versus-primary" className="platform-primary-button" type="button">はい</button>
+          <div className="versus-overlay-panel">
+            <p className="eyebrow" id="versus-eyebrow">Versus</p>
+            <h2 id="versus-title">対戦</h2>
+            <p id="versus-message" />
+            {game.id === "buzz-barrier" && <p id="buzz-versus-peak" className="spectator-presence-caption" hidden />}
+            <strong className="versus-countdown is-hidden" id="versus-countdown" />
+            <div className="versus-actions">
+              <button id="versus-secondary" type="button">いいえ</button>
+              <button id="versus-danger" className="is-hidden" type="button">拒否する</button>
+              <button id="versus-primary" className="platform-primary-button" type="button">はい</button>
+            </div>
+            <ResultShareButton placement="versus-result" />
           </div>
-          <ResultShareButton placement="versus-result" />
+          {game.id === "buzz-barrier" && <div id="buzz-ashtray-action" />}
         </div>
+        {game.id === "buzz-barrier" && <div id="buzz-ashtray-effect" />}
         <div className="ranking-submit ranking-overlay" id="ranking-submit-panel">
           <h2 id="ranking-submit-heading">プレイ結果</h2>
           <ResultPresentation game={game} />

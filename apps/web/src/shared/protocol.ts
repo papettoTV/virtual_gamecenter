@@ -23,6 +23,7 @@ export type ClientMessage =
   | { type: "refreshDotWaveProfile" }
   | { type: "dotWaveResult"; matchId: string; hp: [number, number]; turn: number }
   | { type: "dotWaveReturn"; matchId: string }
+  | { type: "throwAshtray"; matchId: string }
   | { type: "startSolo"; reservationId?: string }
   | { type: "stopSolo" }
   | { type: "leaveCabinet" }
@@ -74,7 +75,10 @@ export type ServerMessage =
       reason: string;
       host: VersusTerminalReport | null;
       challenger: VersusTerminalReport | null;
+      ashtray?: "ready" | "used";
     }
+  | { type: "ashtrayUsed"; matchId: string }
+  | { type: "ashtrayImpact"; matchId: string }
   | { type: "rematchRequested"; matchId: string; deadline: number }
   | { type: "rematchRejected"; matchId: string; reservationId: string }
   | { type: "versusEnded"; matchId: string; nextRole: CabinetRole; reason: string }

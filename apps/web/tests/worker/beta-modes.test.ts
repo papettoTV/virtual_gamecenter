@@ -117,6 +117,8 @@ it.each(GAME_CATALOG)("rejects multiplayer WebSocket commands and preserves solo
     viewer.send({ type, reservationId, matchId: "forged", accept: true, mode: type.includes("Coop") ? "coop" : "versus" });
     expect((await viewer.next("error")).code).toBe("game_mode_unavailable");
   }
+  viewer.send({ type: "throwAshtray", matchId: "forged" });
+  expect((await viewer.next("error")).code).toBe("game_mode_unavailable");
   host.send({ type: "startSolo", mode: "coop", reservationId });
   expect((await host.next("error")).code).toBe("game_mode_unavailable");
   host.send({ type: "startSolo", purpose: "coop", reservationId });

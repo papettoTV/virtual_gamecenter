@@ -110,6 +110,8 @@ export function createDotWaveCabinetController(
     resultPlayers: null as DotWaveRoster | null,
     cabinetId: "", room: null as CabinetState | null, pending: false, applied: false, queue: 0,
     busy: false, result: null as Extract<ServerMessage, { type: "versusResult" }> | null,
+    ashtrayImpact: null as string | null,
+    multiplayerAvailable: false,
     seat: null as VersusSeat | null, credit: false, reservation: null as string | null, revision: 0,
     seq: 0, inputSeq: 0, lastPublish: 0, bestFrameSeq: -1, countdown: 0, streamId: createUuid(), viewerStream: "",
     soloReady: null as ((started: boolean) => void) | null, resultAt: 0, returningToCpu: false, rematchPending: false, rematchRequested: false,
@@ -239,6 +241,7 @@ export function createDotWaveCabinetController(
       }
       if (message.type === "challengeAccepted") {
         d.pending = false; d.applied = false; d.busy = false; d.result = null; d.resultPlayers = null; d.seat = message.seat; d.rematchPending = false; d.rematchRequested = false;
+        d.ashtrayImpact = null;
         net.matchId = message.matchId; net.side = message.seat === "host" ? 0 : 1; net.startsAt = null;
         audio.current?.stop(); resetGame(); runId = createUuid(); runStartedAt = clock.now(); render();
         try {
@@ -272,6 +275,14 @@ export function createDotWaveCabinetController(
         if (keepResult) { net.latest = null; net.inputs = []; }
         else resetGame();
       }
+      if (d.result && message.type === "ashtrayUsed" && message.matchId === net.matchId
+        && d.result.matchId === message.matchId && d.result.ashtray === "ready") {
+        d.result = { ...d.result, ashtray: "used" };
+      }
+      if (d.result && message.type === "ashtrayImpact" && message.matchId === net.matchId
+        && d.result.matchId === message.matchId && d.result.winner === d.seat) {
+        d.ashtrayImpact = message.matchId;
+      }
       if (message.type === "playerLeft") { net.latest = null; audio.current?.stop(); resetGame(); notifications.show({ id: "dot-wave", scope: "dot-wave", type: "info", message: "プレイヤーが席を離れました。" }); }
       if (message.type === "error") { notifications.show({ id: "dot-wave", scope: "dot-wave", type: "error", message: message.message }); d.busy = false; d.soloReady?.(false); }
       render();
@@ -289,7 +300,11 @@ export function createDotWaveCabinetController(
       },
     });
     // Establish the account cookie before the WebSocket so reservations are tied to its player.
-    void fetchPlatformBootstrap().then(() => { if (!disposed) client?.join(d.cabinetId, "dot-wave", watch); }).catch(showError);
+    void fetchPlatformBootstrap().then(bootstrap => {
+      if (disposed) return;
+      d.multiplayerAvailable = bootstrap.availableGameModes?.includes("versus") ?? false;
+      client?.join(d.cabinetId, "dot-wave", watch);
+    }).catch(showError);
     const refreshProfile = () => send({ type: "refreshDotWaveProfile" });
     const beforeShare = (event: Event) => { void pauseBeforeShare(event).catch(showError); };
     window.addEventListener("before-live-share", beforeShare);
@@ -382,6 +397,11 @@ export function createDotWaveCabinetController(
     requestChallenge, rematch, respondRematch, respond, share, takeSeat, leaveResult, showError,
     getResultShareDraft: () => resultDraft,
     getLivePhase, canShareLive,
+    throwAshtray: () => {
+      if (!disposed && net.connected && net.matchId && d.result?.matchId === net.matchId && d.result.ashtray === "ready") {
+        send({ type: "throwAshtray", matchId: net.matchId });
+      }
+    },
     cancelChallenge: () => send({ type: "cancelChallenge" }),
   };
 }
