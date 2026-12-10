@@ -1,6 +1,6 @@
 import { GAME_CATALOG } from "../domain/game";
 import { listRankingEntries, MAX_RANKING_LIMIT } from "./ranking";
-import { hashIdentifier } from "./identity-hash";
+import { operatorAccess } from "./operator-access";
 import { collectStartSloReport } from "./start-slo";
 import { operationReportQuery, summarizeOperations, monthlyOperationReportQuery, operationMonthWindow, summarizeMonthlyOperations } from "../shared/operation-report.mjs";
 
@@ -69,24 +69,16 @@ export async function handleOperatorRequest(request: Request, env: OperatorEnv, 
   const error = (status: number, message: string) => api
     ? Response.json({ error: message }, { status, headers })
     : page(`<h1>運営者専用</h1><p role="alert">${message}</p><p><a href="/">サイトに戻る</a> · Googleログイン後、この画面を開き直してください。</p>`, status);
-  if (env.APP_ENV !== "staging") return error(404, "この環境では利用できません。");
+  const productionRankings = rankings && env.APP_ENV === "production";
+  if (env.APP_ENV !== "staging" && !productionRankings) return error(404, "この環境では利用できません。");
   if (request.method !== "GET") return new Response(null, { status: 405, headers: { ...headers, Allow: "GET" } });
   const topLevelNavigation = !api && request.headers.get("Sec-Fetch-Mode") === "navigate"
     && request.headers.get("Sec-Fetch-Dest") === "document";
   if (url.search || (request.headers.get("Sec-Fetch-Site") === "cross-site" && !topLevelNavigation)) return error(403, "アクセスできません。");
-  const allowed = (env.OPERATOR_ACCOUNT_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean);
-  if (!allowed.length) return error(503, "運営者権限が設定されていません。");
   try {
-    const token = /(?:^|;\s*)vgc_session=([^;]+)/.exec(request.headers.get("Cookie") ?? "")?.[1];
-    if (!token || token.length > 128) return error(401, "Googleログインが必要です。");
-    const session = await env.DB.prepare(`SELECT p.account_id,
-      EXISTS (SELECT 1 FROM account_identities i WHERE i.account_id = p.account_id AND i.provider = 'google') AS google
-      FROM player_sessions s JOIN players p ON p.id = s.player_id
-      WHERE s.token_hash = ? AND datetime(s.expires_at) > CURRENT_TIMESTAMP AND p.deletion_requested_at IS NULL`)
-      .bind(await hashIdentifier(token)).first<{ account_id: string | null; google: number }>();
-    if (!session) return error(401, "Googleログインが必要です。");
-    if (!session.google || !session.account_id || !allowed.includes(session.account_id)) return error(403, "運営者権限がありません。");
-    if (rankings) return await rankingPage(env.DB);
+    const denial = await operatorAccess(request, env);
+    if (denial) return error(denial.status, denial.message);
+    if (rankings) return await rankingPage(env.DB, productionRankings);
     const report = await collectOperationReport(env.CLOUDFLARE_METRICS_TOKEN ?? "", fetcher);
     const monthly = await collectMonthlyOperationReport(env.CLOUDFLARE_METRICS_TOKEN ?? "", fetcher);
     const startSlo = await collectStartSloReport(env.DB);
@@ -135,7 +127,7 @@ export async function handleOperatorRequest(request: Request, env: OperatorEnv, 
   }
 }
 
-async function rankingPage(db: D1Database): Promise<Response> {
+async function rankingPage(db: D1Database, production: boolean): Promise<Response> {
   const scores = new Intl.NumberFormat("ja-JP");
   const sections = await Promise.all(GAME_CATALOG.map(async (game) => {
     const entries = await listRankingEntries(db, game.id, "score", MAX_RANKING_LIMIT);
@@ -150,9 +142,11 @@ async function rankingPage(db: D1Database): Promise<Response> {
       <th scope="col">プレイ時間（秒）</th><th scope="col">結果</th><th scope="col">登録日時（UTC）</th>
       </tr></thead><tbody>${rows}</tbody></table></div>`;
   }));
-  return page(`<header><div><p class="eyebrow">PULBASE / 運営者専用 / 検証環境</p><h1>ゲームランキング</h1></div>
+  const environment = production ? "本番環境" : "検証環境";
+  const operations = production ? "" : `<a href="${dashboardPath}">処理結果モニター</a> · `;
+  return page(`<header><div><p class="eyebrow">PULBASE / 運営者専用 / ${environment}</p><h1>ゲームランキング</h1></div>
     <a class="button" href="${rankingsPath}">ランキングを更新</a></header>
-    <nav><a href="${dashboardPath}">処理結果モニター</a> · <a href="/operator/feedback">フィードバック</a></nav>
+    <nav>${operations}<a href="/operator/feedback">フィードバック</a> · <a href="/">サイトに戻る</a></nav>
     <p>全バージョンを対象に、ゲームごとにスコア上位${MAX_RANKING_LIMIT}件を表示します。</p>
     ${sections.join("")}`, 200, "ゲームランキング");
 }

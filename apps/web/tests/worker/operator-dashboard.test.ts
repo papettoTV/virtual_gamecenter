@@ -48,13 +48,13 @@ it("rejects missing sessions, guests, unrelated accounts and method/query/cross-
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-it("shows game rankings only to staging operators and independently of metrics", async () => {
+it("shows game rankings to operators independently of metrics", async () => {
   const owner = await player();
   const options = { ...config, OPERATOR_ACCOUNT_IDS: owner.accountId };
   const fetcher = vi.fn();
   const path = "/operator/rankings";
   expect((await handleOperatorRequest(request("", path), options, fetcher))!.status).toBe(401);
-  expect((await handleOperatorRequest(request(owner.cookie, path), { ...options, APP_ENV: "production" }, fetcher))!.status).toBe(404);
+  expect((await handleOperatorRequest(request(owner.cookie, path), { ...options, APP_ENV: "local" }, fetcher))!.status).toBe(404);
 
   const insert = env.DB.prepare(`INSERT INTO rankings
     (game_id, owner_id, player_name, score, clear_time_ms, max_level, client_version)

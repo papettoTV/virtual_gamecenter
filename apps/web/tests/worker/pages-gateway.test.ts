@@ -166,7 +166,7 @@ describe("Pages to Worker gateway", () => {
     expect((await send(site, "/")).status).toBe(200);
     expect((await send(site, "/share/live/dot-wave/image.png")).headers.get("content-type")).toBe("image/png");
     expect((await send("https://virtual-gamecenter.pages.dev", "/")).status).toBe(401);
-    for (const path of ["/operator/feedback", "/api/operator/operations", "/api/platform/dev/retention"]) {
+    for (const path of ["/operator/feedback", "/operator/rankings", "/api/operator/operations", "/api/platform/dev/retention"]) {
       expect((await send(site, path)).status).toBe(401);
     }
     for (const path of ["/operator/operations", "/api/operator/operations"]) {
@@ -192,7 +192,7 @@ describe("Pages to Worker gateway", () => {
     expect(await crossOrigin.json()).toEqual({ error: "invalid_origin" });
   });
 
-  it("requires an allowed Google session for production feedback through Pages", async () => {
+  it("requires an allowed Google session for production operator pages through Pages", async () => {
     const bootstrap = (await handlePlatformRequest(new Request("http://localhost/api/platform/bootstrap"), env.DB))!;
     const cookie = bootstrap.headers.get("set-cookie")!.split(";", 1)[0]!;
     const { playerId } = await bootstrap.json() as { playerId: string };
@@ -230,9 +230,21 @@ describe("Pages to Worker gateway", () => {
         expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
         const html = await response.text();
         expect(html).toContain("<h1>フィードバック</h1>");
+        expect(html).toContain("/operator/rankings");
         expect(html).not.toContain("/operator/operations");
       }
     }
+    const rankingPath = "/operator/rankings";
+    expect((await send(rankingPath, account!.account_id)).status).toBe(401);
+    expect((await send(rankingPath, "another-account", cookie)).status).toBe(403);
+    const rankings = await send(rankingPath, account!.account_id, cookie);
+    expect(rankings.status).toBe(200);
+    expect(rankings.headers.get("cache-control")).toBe("private, no-store");
+    expect(rankings.headers.get("x-robots-tag")).toContain("noindex");
+    const rankingsHtml = await rankings.text();
+    expect(rankingsHtml).toContain("<h1>ゲームランキング</h1>");
+    expect(rankingsHtml).toContain("本番環境");
+    expect(rankingsHtml).not.toContain("/operator/operations");
     for (const path of ["/operator/operations", "/api/operator/operations"]) {
       expect((await send(path, account!.account_id, cookie)).status).toBe(404);
     }
