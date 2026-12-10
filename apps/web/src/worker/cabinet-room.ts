@@ -1080,7 +1080,10 @@ export class CabinetRoom extends DurableObject<Env & { LOCAL_MULTIPLAYER_ENABLED
     );
     await this.persistState();
 
-    this.send(socket, { type: "joinedCabinet", clientId: current.clientId, role });
+    this.send(socket, {
+      type: "joinedCabinet", clientId: current.clientId, role,
+      ...(isGameModeAvailable("versus", this.env) && { versusAvailable: true as const }),
+    });
     if (role === "spectator") this.replayCurrentGame(socket);
     this.broadcastState();
   }

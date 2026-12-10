@@ -13,7 +13,6 @@ import {
 } from "../../features/ranking/ranking-client";
 import {
   capturePlayCredit,
-  fetchPlatformBootstrap,
   releasePlayCredit,
   reservePlayCredit,
 } from "../../features/platform/platform-client";
@@ -335,13 +334,7 @@ export function mountGame(context) {
     onConnectionChange: (connected) => {
       if (scope.disposed) return;
       cabinetConnected = connected;
-      if (connected && !multiplayerAvailable) {
-        void fetchPlatformBootstrap().then(bootstrap => {
-          if (scope.disposed || !cabinetConnected) return;
-          multiplayerAvailable = bootstrap.availableGameModes?.includes("versus") ?? false;
-          updateChallengeButton();
-        }).catch(() => {});
-      }
+      if (!connected) multiplayerAvailable = false;
       updateAshtrayButton();
       updateCabinetUi();
       attemptImmediateSpectating();
@@ -1118,6 +1111,7 @@ export function mountGame(context) {
     }
 
     if (message.type === "joinedCabinet") {
+      multiplayerAvailable = message.versusAvailable === true;
       cabinetRole = message.role;
       updateCabinetUi();
       attemptImmediateSpectating();

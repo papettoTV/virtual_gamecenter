@@ -46,7 +46,7 @@ export type ServerMessage =
   | { type: "dotWaveSoloStarted" }
   | { type: "clockPong"; sentAt: number; serverAt: number }
   | { type: "connected"; clientId: string }
-  | { type: "joinedCabinet"; clientId: string; role: CabinetRole }
+  | { type: "joinedCabinet"; clientId: string; role: CabinetRole; versusAvailable?: true }
   | { type: "cabinetState"; state: CabinetState }
   | { type: "viewerKeyframe"; seq: number; snapshot: GameSnapshot }
   | { type: "viewerEvents"; seq: number; events: GameEvent[] }
