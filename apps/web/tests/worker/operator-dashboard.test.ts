@@ -48,6 +48,39 @@ it("rejects missing sessions, guests, unrelated accounts and method/query/cross-
   expect(fetcher).not.toHaveBeenCalled();
 });
 
+it("shows game rankings only to staging operators and independently of metrics", async () => {
+  const owner = await player();
+  const options = { ...config, OPERATOR_ACCOUNT_IDS: owner.accountId };
+  const fetcher = vi.fn();
+  const path = "/operator/rankings";
+  expect((await handleOperatorRequest(request("", path), options, fetcher))!.status).toBe(401);
+  expect((await handleOperatorRequest(request(owner.cookie, path), { ...options, APP_ENV: "production" }, fetcher))!.status).toBe(404);
+
+  const insert = env.DB.prepare(`INSERT INTO rankings
+    (game_id, owner_id, player_name, score, clear_time_ms, max_level, client_version)
+    VALUES (?, ?, ?, ?, 1250, 1, ?)`);
+  const deleting = await player();
+  await env.DB.prepare("UPDATE players SET deletion_requested_at = CURRENT_TIMESTAMP WHERE id = ?").bind(deleting.playerId).run();
+  await env.DB.batch([
+    insert.bind("buzz-barrier", owner.playerId, "Older version", 100, "v1"),
+    insert.bind("buzz-barrier", owner.playerId, "<img src=x>", 200, "v2"),
+    insert.bind("dot-wave", owner.playerId, "Dot Wave player", 300, "v1"),
+    insert.bind("buzz-barrier", deleting.playerId, "Deleted player", 999, "v1"),
+  ]);
+
+  const response = (await handleOperatorRequest(request(owner.cookie, path), options, fetcher))!;
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  const html = await response.text();
+  for (const value of ["バズバリア", "ドットウェーブ", "深海サルベージ", "記録はまだありません", "1.250"]) {
+    expect(html).toContain(value);
+  }
+  expect(html).toMatch(/<caption>バズバリア<\/caption>.*&lt;img src=x&gt;.*Older version.*<caption>ドットウェーブ<\/caption>.*Dot Wave player/s);
+  expect(html).not.toContain("<img src=x>");
+  expect(html).not.toContain("Deleted player");
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
 it("renders responsive operator counts, warning rates and no-data states without exposing identities or secrets", async () => {
   const owner = await player();
   const fetcher = vi.fn(async () => Response.json({ data: [row] }));
@@ -57,7 +90,7 @@ it("renders responsive operator counts, warning rates and no-data states without
   expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
   expect(response.headers.get("X-Robots-Tag")).toContain("noindex");
   const html = await response.text();
-  for (const text of ["30.0%", "要確認", "対象なし", "キャンセル", "集計を更新", "viewport"]) expect(html).toContain(text);
+  for (const text of ["30.0%", "要確認", "対象なし", "キャンセル", "集計を更新", "/operator/rankings", "viewport"]) expect(html).toContain(text);
   for (const text of [owner.accountId, owner.playerId, config.CLOUDFLARE_METRICS_TOKEN, "<script", "setInterval"]) expect(html).not.toContain(text);
   expect(fetcher).toHaveBeenCalledTimes(2);
   const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
