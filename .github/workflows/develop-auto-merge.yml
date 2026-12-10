@@ -36,12 +36,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: '3b1245f3fa7b58487d318535667326a4d0e5b17e'
+          ref: '3432f5d7451424b7533c08c360b926dcd43f4527'
           path: fixed-control
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '^22.24.0'
       - name: 固定制御コードでstrict保護と初回レビュー証跡の出所を照合
         id: receipt
         run: node ci/develop-auto-merge.mjs locate
@@ -65,12 +65,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: '3b1245f3fa7b58487d318535667326a4d0e5b17e'
+          ref: '3432f5d7451424b7533c08c360b926dcd43f4527'
           path: fixed-control
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '^22.24.0'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           artifact-ids: ${{ needs.locate.outputs.receipt_id }}

@@ -25,11 +25,12 @@ test('書込transportは同じPR・headのsquashだけを許し、main更新・d
  await assert.rejects(bad('GET','branches/develop/protection'),e=>!e.message.includes('dummy-key'));
 });
 test('設定版の同一時刻だけをUTCへ正規化し、保護内容は保持する',async()=>{
- for(const stamp of [RULE_VERSIONS.ciControl,'2026-12-09T06:32:21.191+09:00','2026-12-08T16:32:21.191-05:00']){
+ const expected='2026-12-08T21:32:21.191Z';
+ for(const stamp of [expected,'2026-12-09T06:32:21.191+09:00','2026-12-08T16:32:21.191-05:00']){
   const original={updated_at:stamp,bypass_actors:[{actor_id:1}],enforcement:'active'};
   const api=protectionVersionApi(async()=>original);
   const normalized=await api('rulesets/25676153');
-  assert.equal(normalized.updated_at,RULE_VERSIONS.ciControl);
+  assert.equal(normalized.updated_at,expected);
   assert.deepEqual(normalized.bypass_actors,original.bypass_actors);
   assert.equal(original.updated_at,stamp);
   assert.equal(await api('environments/staging'),original);
@@ -38,7 +39,7 @@ test('設定版の同一時刻だけをUTCへ正規化し、保護内容は保�
   await assert.rejects(protectionVersionApi(async()=>({updated_at:stamp}))('rulesets/25676153'));
  }
  const changed=await protectionVersionApi(async()=>({updated_at:'2026-12-09T06:32:21.192+09:00'}))('rulesets/25676153');
- assert.notEqual(changed.updated_at,RULE_VERSIONS.ciControl);
+ assert.notEqual(changed.updated_at,expected);
 });
 function fixture(){
  let checks=0,puts=0,afterFailure=false;

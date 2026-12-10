@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '^22.24.0'
       - name: 公開鍵なしで固定依存を取得
         run: |
           npm ci --prefix apps/web

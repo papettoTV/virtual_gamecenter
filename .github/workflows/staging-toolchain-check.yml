@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '^22.24.0'
       - run: npm ci --ignore-scripts --prefix ci/control/toolchain
       - name: 人用の信頼定義更新を偽APIで確認（鍵・公開なし）
         run: python3 -B -m unittest discover -s tools/tests -p test_install_automatic_resume_control.py
