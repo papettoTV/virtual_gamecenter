@@ -69,6 +69,7 @@ interface VersusMatch {
   challengerReport: VersusTerminalReport | null;
   winner: VersusSeat | "draw" | null;
   resultReason: string;
+  ashtrayEnabled?: boolean;
   rematchRequesterClientId: string | null;
   rematchReservationId: string | null;
 }
@@ -310,8 +311,12 @@ export class CabinetRoom extends DurableObject<Env & { LOCAL_MULTIPLAYER_ENABLED
       if (this.state.gameId !== "dot-wave" || this.state.status !== "versusPlaying" || this.versusMatch?.id !== message.matchId || this.getMatchSeat(attachment.clientId) !== "host") return;
       if (!Array.isArray(message.hp) || message.hp.length !== 2 || !message.hp.every(hp => Number.isInteger(hp) && hp >= 0 && hp <= 100) || !Number.isInteger(message.turn) || message.turn < 1 || (!message.hp.includes(0) && message.turn < 20)) return;
       const [host, challenger] = message.hp;
-      this.completeVersusResult(host === challenger ? "draw" : host > challenger ? "host" : "challenger", "DOT WAVEの対戦が終了しました。");
+      this.completeVersusResult(host === challenger ? "draw" : host > challenger ? "host" : "challenger", "DOT WAVEの対戦が終了しました。", true);
       await this.persistState();
+      return;
+    }
+    if (message.type === "throwAshtray") {
+      this.throwAshtray(socket, attachment, message.matchId);
       return;
     }
     if (message.type === "dotWaveReturn") {
@@ -724,12 +729,13 @@ export class CabinetRoom extends DurableObject<Env & { LOCAL_MULTIPLAYER_ENABLED
       this.completeVersusResult(
         seat === "host" ? "challenger" : "host",
         report.reason === "disconnect" ? "相手が切断しました。" : "相手が残機を失いました。",
+        this.state.gameId === "buzz-barrier" && report.reason === "lifeLost",
       );
     } else {
       const opponentReport = seat === "host" ? match.challengerReport : match.hostReport;
       if (opponentReport?.reason === "cleared") {
         const winner = this.compareClearedReports(match.hostReport!, match.challengerReport!);
-        this.completeVersusResult(winner, winner === "draw" ? "同点です。" : "両者クリア後のスコア差です。");
+        this.completeVersusResult(winner, winner === "draw" ? "同点です。" : "両者クリア後のスコア差です。", this.state.gameId === "buzz-barrier");
       } else {
         this.sendToMatch({ type: "versusClearWaiting", matchId });
       }
@@ -833,7 +839,24 @@ export class CabinetRoom extends DurableObject<Env & { LOCAL_MULTIPLAYER_ENABLED
     await this.endVersus("再挑戦しませんでした。");
   }
 
-  private completeVersusResult(winner: VersusSeat | "draw", reason: string): void {
+  private throwAshtray(socket: WebSocket, attachment: ConnectionAttachment, matchId: string): void {
+    if (this.state.status !== "result"
+      || this.versusMatch?.id !== matchId || !this.versusMatch.ashtrayEnabled
+      || attachment.clientId !== this.getLoserClientId() || !attachment.playerId) return;
+    const winnerId = this.getWinnerClientId();
+    const winnerSocket = winnerId ? this.findSocketByClientId(winnerId) : null;
+    if (!winnerSocket) return;
+    const key = `cabinet-ashtray:${attachment.playerId}`;
+    const consumed = this.ctx.storage.transactionSync(() => {
+      if (this.ctx.storage.kv.get(key)) return false;
+      this.ctx.storage.kv.put(key, true);
+      return true;
+    });
+    this.send(socket, { type: "ashtrayUsed", matchId });
+    if (consumed) this.send(winnerSocket, { type: "ashtrayImpact", matchId });
+  }
+
+  private completeVersusResult(winner: VersusSeat | "draw", reason: string, allowAshtray = false): void {
     const match = this.versusMatch;
     if (!match || this.state.status === "result") return;
     if (this.state.gameId === "dot-wave" && this.state.status === "versusPlaying" && winner !== "draw") {
@@ -855,15 +878,29 @@ export class CabinetRoom extends DurableObject<Env & { LOCAL_MULTIPLAYER_ENABLED
     }
     match.winner = winner;
     match.resultReason = reason;
+    match.ashtrayEnabled = allowAshtray && winner !== "draw";
     this.state = reduceCabinetState(this.state, { type: "VERSUS_RESULT" });
-    this.sendToMatch({
+    const result: Extract<ServerMessage, { type: "versusResult" }> = {
       type: "versusResult",
       matchId: match.id,
       winner,
       reason,
       host: match.hostReport,
       challenger: match.challengerReport,
-    });
+    };
+    if (match.ashtrayEnabled) {
+      const winnerId = this.getWinnerClientId();
+      const loserId = this.getLoserClientId();
+      if (winnerId) this.sendToClient(winnerId, result);
+      const loserSocket = loserId ? this.findSocketByClientId(loserId) : null;
+      if (loserSocket) {
+        const { playerId } = this.attachment(loserSocket);
+        const ashtray = playerId ? this.ctx.storage.kv.get(`cabinet-ashtray:${playerId}`) ? "used" : "ready" : undefined;
+        this.send(loserSocket, { ...result, ashtray });
+      }
+    } else {
+      this.sendToMatch(result);
+    }
     this.broadcastState();
   }
 
@@ -1043,7 +1080,10 @@ export class CabinetRoom extends DurableObject<Env & { LOCAL_MULTIPLAYER_ENABLED
     );
     await this.persistState();
 
-    this.send(socket, { type: "joinedCabinet", clientId: current.clientId, role });
+    this.send(socket, {
+      type: "joinedCabinet", clientId: current.clientId, role,
+      ...(isGameModeAvailable("versus", this.env) && { versusAvailable: true as const }),
+    });
     if (role === "spectator") this.replayCurrentGame(socket);
     this.broadcastState();
   }

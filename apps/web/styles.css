@@ -529,6 +529,11 @@ p {
   top: 50%;
   width: min(500px, calc(100% - 40px));
   transform: translate(-50%, -50%);
+  max-height: calc(100% - 12px);
+  overflow: auto;
+}
+
+.versus-overlay-panel {
   border: 1px solid rgba(255, 78, 138, 0.34);
   border-radius: 18px;
   background: rgba(8, 10, 24, 0.94);

@@ -23,6 +23,7 @@ export type ClientMessage =
   | { type: "refreshDotWaveProfile" }
   | { type: "dotWaveResult"; matchId: string; hp: [number, number]; turn: number }
   | { type: "dotWaveReturn"; matchId: string }
+  | { type: "throwAshtray"; matchId: string }
   | { type: "startSolo"; reservationId?: string }
   | { type: "stopSolo" }
   | { type: "leaveCabinet" }
@@ -45,7 +46,7 @@ export type ServerMessage =
   | { type: "dotWaveSoloStarted" }
   | { type: "clockPong"; sentAt: number; serverAt: number }
   | { type: "connected"; clientId: string }
-  | { type: "joinedCabinet"; clientId: string; role: CabinetRole }
+  | { type: "joinedCabinet"; clientId: string; role: CabinetRole; versusAvailable?: true }
   | { type: "cabinetState"; state: CabinetState }
   | { type: "viewerKeyframe"; seq: number; snapshot: GameSnapshot }
   | { type: "viewerEvents"; seq: number; events: GameEvent[] }
@@ -74,7 +75,10 @@ export type ServerMessage =
       reason: string;
       host: VersusTerminalReport | null;
       challenger: VersusTerminalReport | null;
+      ashtray?: "ready" | "used";
     }
+  | { type: "ashtrayUsed"; matchId: string }
+  | { type: "ashtrayImpact"; matchId: string }
   | { type: "rematchRequested"; matchId: string; deadline: number }
   | { type: "rematchRejected"; matchId: string; reservationId: string }
   | { type: "versusEnded"; matchId: string; nextRole: CabinetRole; reason: string }

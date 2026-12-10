@@ -90,7 +90,7 @@ it.each(["buzz-barrier", "dot-wave", "deep-sea-salvage"])("keeps a current match
     }
   };
   const expectNoControl = () => {
-    const forbidden = ["versusCountdown", "versusOpponentProgress", "versusAttack", "versusResult", "versusEnded", "challengeAccepted", "rematchRequested"];
+    const forbidden = ["versusCountdown", "versusOpponentProgress", "versusAttack", "versusResult", "versusEnded", "challengeAccepted", "rematchRequested", "ashtrayUsed", "ashtrayImpact"];
     for (const peer of [host, guest]) expect(peer.messages.filter(message => forbidden.includes(message.type))).toEqual([]);
   };
   const clear = () => { host.messages.length = 0; guest.messages.length = 0; };
@@ -133,8 +133,30 @@ it.each(["buzz-barrier", "dot-wave", "deep-sea-salvage"])("keeps a current match
   expect(await host.next("versusOpponentProgress")).toMatchObject({ seq: 7, progress: { authorized: true } });
   if (gameId === "dot-wave") host.send({ type: "dotWaveResult", matchId: first.matchId, hp: [90, 0], turn: 1 });
   else guest.send({ type: "versusTerminal", matchId: first.matchId, report: { reason: "lifeLost", score: 0, clearTimeMs: null, matchElapsedMs: 1000 } });
-  expect(await host.next("versusResult")).toMatchObject({ winner: "host" });
-  await guest.next("versusResult");
+  const hostResult = await host.next("versusResult");
+  expect(hostResult.winner).toBe("host");
+  expect(hostResult).not.toHaveProperty("ashtray");
+  const guestResult = await guest.next("versusResult");
+  const throwRequest = { type: "throwAshtray", matchId: first.matchId } as const;
+  await inject([throwRequest]);
+  expectNoControl();
+  if (gameId === "deep-sea-salvage") {
+    expect(guestResult).not.toHaveProperty("ashtray");
+    guest.send(throwRequest);
+    guest.send({ type: "clockPing", sentAt: 3 });
+    expect((await guest.next("clockPong")).sentAt).toBe(3);
+    expect(guest.messages.some(message => message.type === "ashtrayUsed")).toBe(false);
+  } else {
+    expect(guestResult).toMatchObject({ winner: "host", ashtray: "ready" });
+    guest.send(throwRequest);
+    await guest.next("ashtrayUsed");
+    expect(await host.next("ashtrayImpact")).toMatchObject({ matchId: first.matchId });
+    guest.send(throwRequest);
+    await guest.next("ashtrayUsed");
+    host.send({ type: "clockPing", sentAt: 3 });
+    expect((await host.next("clockPong")).sentAt).toBe(3);
+  }
+  expect(host.messages.some(message => message.type === "ashtrayImpact")).toBe(false);
   clear();
   const rematch = await reserve(challenger.cookie, cabinet, gameId, "rematch");
   await inject([

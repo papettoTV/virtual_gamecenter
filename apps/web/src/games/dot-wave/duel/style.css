@@ -858,10 +858,11 @@
 .duel-controls { position:relative; min-height:64px; }
 .duel-challenge-indicator { position:absolute; right:0; bottom:100%; max-width:100%; padding:2px 6px; background:#10152c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
 .duel-paused-challenge:has(> *), .duel-result-challenge:has(> *) { position:absolute; inset:0; z-index:7; display:grid; place-content:center; max-width:none; margin:0; padding:16px; background:#080c24f5; }
-.dot-match-result { position:relative; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.dot-match-result { position:relative; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
 .dot-match-result > strong { grid-column:1/-1; }
 .dot-match-result > [role=dialog] { position:absolute; inset:0; z-index:2; overflow:auto; }
 .dot-match-result > button { min-width:0; min-height:48px; white-space:normal; }
+.dot-rematch-price { display:inline-block; max-width:100%; }
 .dot-score-result { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
 .dot-score-result span { min-width:0; }
 .dot-score-result strong { display:block; white-space:nowrap; }

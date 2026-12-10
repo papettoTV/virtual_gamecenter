@@ -8,6 +8,12 @@
 
 Controller disposal explicitly leaves the session, removes the profile listener, clears clock/solo timers, settles pending solo admission, and closes shared audio. Late bootstrap/credit responses cannot reconnect or notify; reservations obtained after disposal are released. Audio cannot schedule new voices after disposal, including a pending resume.
 
+## Ashtray Sonic
+
+DOT WAVE opts in to the platform ashtray reaction only after a completed online match with a winner. The shared cabinet handles one use per authenticated player across rematches and socket changes, and sends the impact only to the winner. The reaction does not change the result, score, or wallet.
+
+To try online play locally, set `LOCAL_MULTIPLAYER_ENABLED=true` in `apps/web/.dev.vars` and use two browser sessions with separate player cookies. The cabinet UI follows the modes advertised by the server. This does not enable versus in staging or production.
+
 ## Credit service review
 
 The current shared `executePlay` starts the game before capturing credit, does not pass the reservation ID to its start callback, and does not accept a reservation purpose. DOT solo captures before sending `startSolo`; challenge/rematch reserve with a purpose, send their reservation ID over the protocol, and capture later on `challengeAccepted`. Reusing `executePlay` would change these ordering guarantees, so the controller retains its disposal-aware reserve/capture wrappers.
