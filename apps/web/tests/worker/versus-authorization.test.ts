@@ -144,7 +144,7 @@ it.each(["buzz-barrier", "dot-wave", "deep-sea-salvage"])("keeps a current match
     expect(guestResult).not.toHaveProperty("ashtray");
     guest.send(throwRequest);
     guest.send({ type: "clockPing", sentAt: 3 });
-    await guest.next("clockPong", message => message.sentAt === 3);
+    expect((await guest.next("clockPong")).sentAt).toBe(3);
     expect(guest.messages.some(message => message.type === "ashtrayUsed")).toBe(false);
   } else {
     expect(guestResult).toMatchObject({ winner: "host", ashtray: "ready" });
@@ -154,7 +154,7 @@ it.each(["buzz-barrier", "dot-wave", "deep-sea-salvage"])("keeps a current match
     guest.send(throwRequest);
     await guest.next("ashtrayUsed");
     host.send({ type: "clockPing", sentAt: 3 });
-    await host.next("clockPong", message => message.sentAt === 3);
+    expect((await host.next("clockPong")).sentAt).toBe(3);
   }
   expect(host.messages.some(message => message.type === "ashtrayImpact")).toBe(false);
   clear();
