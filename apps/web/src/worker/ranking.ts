@@ -9,7 +9,7 @@ const JSON_HEADERS = {
   "access-control-allow-headers": "content-type",
 };
 
-const MAX_LIMIT = 100;
+export const MAX_RANKING_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
 interface RankingRequest {
   gameId?: unknown;
@@ -34,8 +34,19 @@ async function getRanking(url: URL, db: D1Database): Promise<Response> {
   const type = url.searchParams.get("type") === "score" ? "score" : "time";
   const game = getGameDefinition(url.searchParams.get("gameId") ?? DEFAULT_GAME_ID);
   if (!game) return json({ error: "unknown_game" }, 404);
-  const limit = clamp(Number(url.searchParams.get("limit") || DEFAULT_LIMIT), 1, MAX_LIMIT);
+  const limit = clamp(Number(url.searchParams.get("limit") || DEFAULT_LIMIT), 1, MAX_RANKING_LIMIT);
   const clientVersion = url.searchParams.get("version")?.slice(0, 40);
+  const rankings = await listRankingEntries(db, game.id, type, limit, clientVersion);
+  return json({ type, rankings });
+}
+
+export async function listRankingEntries(
+  db: D1Database,
+  gameId: string,
+  type: "score" | "time",
+  limit: number,
+  clientVersion?: string,
+): Promise<RankingEntry[]> {
   const orderBy = type === "score"
     ? "score DESC, cleared DESC, clear_time_ms ASC"
     : "cleared DESC, clear_time_ms ASC, score DESC";
@@ -58,10 +69,10 @@ async function getRanking(url: URL, db: D1Database): Promise<Response> {
        LIMIT ?`;
   const statement = db.prepare(query);
   const rows = clientVersion
-    ? await statement.bind(game.id, clientVersion, limit).all<RankingEntry>()
-    : await statement.bind(game.id, limit).all<RankingEntry>();
+    ? await statement.bind(gameId, clientVersion, limit).all<RankingEntry>()
+    : await statement.bind(gameId, limit).all<RankingEntry>();
 
-  return json({ type, rankings: rows.results ?? [] });
+  return rows.results ?? [];
 }
 
 async function postRanking(request: Request, db: D1Database): Promise<Response> {
