@@ -59,7 +59,7 @@ jobs:
           echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '^22.24.0'
       - name: Require successful CI artifact for the identical merge candidate
         id: ci
         env:
@@ -121,7 +121,7 @@ jobs:
         run: node --input-type=module -e 'import { assertReview } from "./ci/policy.mjs"; assertReview(JSON.parse(process.env.REVIEW_RESULT))'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '^22.24.0'
       - name: 同じ候補のレビュー証跡を保存
         env:
           REVIEW_RESULT: ${{ needs.review.outputs.result }}
