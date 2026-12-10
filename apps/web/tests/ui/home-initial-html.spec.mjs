@@ -10,7 +10,6 @@ test.describe('JS無効の初期HTML', () => {
       await expect(page.locator('#home-initial h1')).toHaveText('PULBASE（パルベース）');
       await expect(page.getByText('PULBASEは、ライブ観戦から始まるオンラインゲームセンターです。')).toBeVisible();
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://pulbase.com/');
-      await info.attach(`initial-html-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
       for (const path of ['/about', '/guide', '/games/buzz-barrier', '/games/dot-wave', '/games/deep-sea-salvage']) {
         const link = page.locator(`#home-initial a[href="${path}"]`);
         await expect(link).toBeVisible();
@@ -19,6 +18,17 @@ test.describe('JS無効の初期HTML', () => {
         await expect(page.locator('h1')).toBeVisible();
         await page.goto('/');
       }
+      await expect(page.locator('#home-initial h1')).toBeVisible();
+      // A Chromium capture failure must not prevent the HTML and navigation assertions.
+      let screenshot;
+      try {
+        screenshot = await page.screenshot();
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes('(Page.captureScreenshot): Unable to capture screenshot')) throw error;
+        info.annotations.push({ type: 'screenshot-unavailable', description: `Chromium could not capture initial HTML at width ${width}.` });
+        return;
+      }
+      await info.attach(`initial-html-${width}`, { body: screenshot, contentType: 'image/png' });
     });
   }
 });
