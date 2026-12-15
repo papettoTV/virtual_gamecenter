@@ -16,7 +16,15 @@
 
 ## 送信の最小化
 
-手動page_viewのみ。筐体URLは `/cabinets/live`、結果URLは `/results/shared` に正規化し、クエリ・ハッシュ・個別IDを送らない。タイトルはPULBASE、参照元は空欄。プレイヤーID・メール・公開名・残高を付加しない。広告目的の同意・Google signals・広告パーソナライズは無効。GA Cookieは180日、期限更新なし。
+手動page_viewと下記のYouTube経由プレイ開始のみ。筐体URLは `/cabinets/live`、結果URLは `/results/shared` に正規化し、クエリ・ハッシュ・個別IDを送らない。タイトルはPULBASE、参照元は空欄。プレイヤーID・メール・公開名・残高を付加しない。広告目的の同意・Google signals・広告パーソナライズは無効。GA Cookieは180日、期限更新なし。
+
+### YouTube経由のBUZZ BARRIERプレイ開始
+
+- リンクは `https://pulbase.com/?game=buzz-barrier&utm_source=youtube&utm_medium=organic_video&utm_campaign=buzz_barrier&utm_content=bb_v001`。個別動画には `bb_v001` 形式の固定コードを割り当て、動画との対応表を運営側で保持する。URL、ID、個人情報をコードに使わない。
+- `channel_profile` と `common_video` は `youtube_common` に集約する。個別Shortsへ配分しない。コードなし、形式不正、必須値の重複は送信しない。コードは最初のページのメモリだけに30分間保持し、再読み込み・別タブをまたがない。拒否や撤回で破棄する。
+- 開始成功時に `game_play_start` を送信する。追加パラメータは `game_id`、`campaign_source`、`video_code` のみ。クリックや開始確認、失敗では送らない。別プレイの再挑戦は別件。
+- 管理画面の「データの表示 → カスタム定義」で `video_code`、`campaign_source`、`game_id` をイベントスコープのカスタムディメンションとして登録する。「探索」でイベント名を `game_play_start` に絞り、行を動画コード、値をイベント数にする。[GA4のカスタムディメンション](https://support.google.com/analytics/answer/14240153?hl=ja)がレポートに反映される目安は24〜48時間。登録・収集以前の開始件数は復元できない。
+- 現行の正規化済みページビューから動画別の流入数は取れない。動画別の開始率が必要なら、別途、同じ許可値で同意済みの入口イベントを1訪問1件として定義する。開始件数をユニーク人数や開始率と解釈しない。
 
 サービス内の共有・流入記録はGAと異なる仕組みであり、この選択では停止しない。その目的と保存期間はプライバシーポリシーで別途説明する。
 

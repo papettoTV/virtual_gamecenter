@@ -9,6 +9,8 @@ export interface PlayTransaction {
   walletChanged: (wallet: WalletSummary) => void;
 }
 
+const recordedBuzzStarts = new Set<string>();
+
 export async function executePlay(transaction: PlayTransaction): Promise<boolean> {
   const reservation = await reservePlayCredit(transaction.cabinetId, transaction.gameId);
   let started = false;
@@ -19,6 +21,10 @@ export async function executePlay(transaction: PlayTransaction): Promise<boolean
     transaction.walletChanged(result.wallet);
     started = await transaction.start(transaction.action, reservation.reservationId);
     if (!started) return false;
+    if (transaction.gameId === "buzz-barrier" && !recordedBuzzStarts.has(reservation.reservationId)) {
+      recordedBuzzStarts.add(reservation.reservationId);
+      try { window.PulbaseAnalytics?.recordPlayStart?.(transaction.gameId); } catch {}
+    }
     return true;
   } finally {
     if (!started) {
