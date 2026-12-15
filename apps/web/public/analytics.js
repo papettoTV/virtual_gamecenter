@@ -9,6 +9,18 @@
   let initialized = false;
   let expiryTimer;
   let snapshot;
+  const campaignExpiry = Date.now() + 30 * 60 * 1000;
+  let videoCode = null;
+  if (window.location.pathname === "/") {
+    const params = new URLSearchParams(window.location.search);
+    const single = (key) => params.getAll(key).length === 1 ? params.get(key) : null;
+    if (single("game") === "buzz-barrier" && single("utm_source") === "youtube"
+      && single("utm_medium") === "organic_video" && single("utm_campaign") === "buzz_barrier") {
+      const code = single("utm_content");
+      if (code === "channel_profile" || code === "common_video") videoCode = "youtube_common";
+      else if (code?.length === 7 && /^bb_v[0-9]{3}$/.test(code)) videoCode = code;
+    }
+  }
   const hostname = window.location.hostname.toLowerCase().replace(/\.$/, "");
   const isLocal = window.PULBASE_ANALYTICS_DISABLED === true || window.location.protocol === "file:"
     || hostname === "localhost"
@@ -56,6 +68,7 @@
     } catch {}
   };
   const apply = () => {
+    if (preference?.choice === "rejected" || (snapshot?.choice === "accepted" && !preference)) videoCode = null;
     if (preference && preference.updatedAt + lifetime <= Date.now()) preference = null;
     const active = eligible();
     window[`ga-disable-${measurementId}`] = !active;
@@ -88,6 +101,13 @@
   };
   window.PulbaseAnalytics = Object.freeze({
     getSnapshot: () => snapshot,
+    recordPlayStart(gameId) {
+      if (gameId !== "buzz-barrier" || !videoCode || Date.now() >= campaignExpiry || !eligible() || !initialized) return;
+      window.gtag("event", "game_play_start", {
+        game_id: "buzz-barrier", campaign_source: "youtube", video_code: videoCode,
+        page_location: window.location.origin + "/cabinets/live", page_referrer: "", page_title: "PULBASE",
+      });
+    },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     setChoice(choice) {
       if (!["accepted", "rejected"].includes(choice)) return;

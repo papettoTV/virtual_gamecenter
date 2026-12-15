@@ -14,6 +14,7 @@ declare global {
       getSnapshot(): AnalyticsSnapshot;
       subscribe(listener: () => void): () => void;
       setChoice(choice: "accepted" | "rejected"): void;
+      recordPlayStart?(gameId: string): void;
     };
   }
 }

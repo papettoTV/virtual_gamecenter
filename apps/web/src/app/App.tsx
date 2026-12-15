@@ -31,6 +31,7 @@ export function App() {
   useEffect(() => {
     const sync = () => setAddress(location.pathname + location.search);
     window.addEventListener("popstate", sync);
+    sync();
     return () => window.removeEventListener("popstate", sync);
   }, []);
   const url = new URL(address, location.origin);

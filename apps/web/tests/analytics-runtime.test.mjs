@@ -35,7 +35,7 @@ function runtime({ url = "https://pulbase.example/cabinets/secret?token=private"
     set cookie(value) { cookies.delete(value.split("=")[0]); },
   };
   class Clock extends Date { static now() { return now; } }
-  const context = vm.createContext({ window, document, Date: Clock });
+  const context = vm.createContext({ window, document, Date: Clock, URLSearchParams });
   vm.runInContext(source, context);
   return {
     window, storage, scripts, cookies, timers,
@@ -149,4 +149,49 @@ test("同意済み規約iframeは親ページのGA Cookieを削除しない", ()
 test("検証用PagesホストでもWorkerの指定でGoogleタグを停止する", () => {
   const state = runtime({ url: "https://develop.virtual-gamecenter.pages.dev/", choice: "accepted", analyticsDisabled: true });
   assert.equal(state.scripts.length, 0);
+});
+
+const youtube = "https://pulbase.example/?game=buzz-barrier&utm_source=youtube&utm_medium=organic_video&utm_campaign=buzz_barrier";
+const starts = (state) => (state.window.dataLayer ?? []).filter((command) => command[1] === "game_play_start");
+
+test("起動成功時にだけ動画コードを送信し、SPA遷移後もURLや識別子は送らない", () => {
+  for (const code of ["bb_v001", "bb_v002", "channel_profile", "common_video"]) {
+    const state = runtime({ url: youtube + "&utm_content=" + code + "&private=landing-secret#fragment-secret" });
+    state.window.location = new URL("https://pulbase.example/cabinets/private-id?token=secret");
+    state.api.recordPlayStart("buzz-barrier");
+    state.api.setChoice("accepted");
+    assert.equal(starts(state).length, 0);
+    state.api.recordPlayStart("dot-wave");
+    state.api.recordPlayStart("buzz-barrier");
+    state.api.recordPlayStart("buzz-barrier");
+    assert.equal(starts(state).length, 2);
+    assert.deepEqual(JSON.parse(JSON.stringify(starts(state)[0][2])), {
+      game_id: "buzz-barrier", campaign_source: "youtube", video_code: code.startsWith("bb_") ? code : "youtube_common",
+      page_location: "https://pulbase.example/cabinets/live", page_referrer: "", page_title: "PULBASE",
+    });
+  }
+});
+
+test("コードなし・無効・重複・期限切れ・拒否・撤回・検証では動画に帰属しない", () => {
+  for (const suffix of ["", "&utm_content=person%40example.org", "&utm_content=bb_v001&utm_content=bb_v002",
+    "&utm_content=bb_v1000", "&utm_content=bb_v001&utm_source=youtube"]) {
+    const state = runtime({ url: youtube + suffix, choice: "accepted" });
+    state.api.recordPlayStart("buzz-barrier");
+    assert.equal(starts(state).length, 0);
+  }
+  for (const options of [{ choice: "rejected" }, { analyticsDisabled: true, choice: "accepted" }, { choice: "accepted", framed: true }]) {
+    const state = runtime({ url: youtube + "&utm_content=bb_v001", ...options });
+    state.api.recordPlayStart("buzz-barrier");
+    assert.equal(starts(state).length, 0);
+  }
+  const state = runtime({ url: youtube + "&utm_content=bb_v001", choice: "accepted" });
+  state.advance(30 * 60 * 1000);
+  state.api.recordPlayStart("buzz-barrier");
+  assert.equal(starts(state).length, 0);
+  const revoked = runtime({ url: youtube + "&utm_content=bb_v001", choice: "accepted" });
+  revoked.api.setChoice("rejected");
+  revoked.api.recordPlayStart("buzz-barrier");
+  revoked.api.setChoice("accepted");
+  revoked.api.recordPlayStart("buzz-barrier");
+  assert.equal(starts(revoked).length, 0);
 });

@@ -5,7 +5,7 @@ import { reservePlayCredit, capturePlayCredit, releasePlayCredit } from "../../s
 vi.mock("../../src/features/platform/platform-client", () => ({
   reservePlayCredit: vi.fn(), capturePlayCredit: vi.fn(), releasePlayCredit: vi.fn(),
 }));
-afterEach(() => vi.resetAllMocks());
+afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
 describe("play credit transaction", () => {
   function setup() {
@@ -35,6 +35,21 @@ describe("play credit transaction", () => {
     const transaction = setup(); transaction.start.mockRejectedValue(new Error("disconnected"));
     await expect(executePlay(transaction)).rejects.toThrow("disconnected");
     expect(releasePlayCredit).toHaveBeenCalledWith("reservation");
+  });
+  it("records only successful Buzz starts, once per reservation", async () => {
+    const recordPlayStart = vi.fn();
+    vi.stubGlobal("window", { PulbaseAnalytics: { recordPlayStart } });
+    const transaction = { ...setup(), gameId: "buzz-barrier" };
+    transaction.start.mockResolvedValueOnce(false);
+    await executePlay(transaction);
+    expect(recordPlayStart).not.toHaveBeenCalled();
+    await executePlay(transaction);
+    await executePlay(transaction);
+    expect(recordPlayStart).toHaveBeenCalledExactlyOnceWith("buzz-barrier");
+    const reservation = await reservePlayCredit("cabinet", "buzz-barrier");
+    vi.mocked(reservePlayCredit).mockResolvedValueOnce({ ...reservation, reservationId: "retry-reservation" });
+    await executePlay({ ...transaction, action: "retry" });
+    expect(recordPlayStart.mock.calls).toEqual([["buzz-barrier"], ["buzz-barrier"]]);
   });
   it("releases the reservation when capture fails", async () => {
     const transaction = setup(); vi.mocked(capturePlayCredit).mockRejectedValue(new Error("capture_failed"));
