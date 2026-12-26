@@ -10,15 +10,25 @@
   let expiryTimer;
   let snapshot;
   const campaignExpiry = Date.now() + 30 * 60 * 1000;
-  let videoCode = null;
+  let campaign = null;
+  let landingRecorded = false;
   if (window.location.pathname === "/") {
     const params = new URLSearchParams(window.location.search);
     const single = (key) => params.getAll(key).length === 1 ? params.get(key) : null;
-    if (single("game") === "buzz-barrier" && single("utm_source") === "youtube"
+    const gameId = single("game");
+    const code = single("utm_content");
+    if (gameId === "buzz-barrier" && single("utm_source") === "youtube"
       && single("utm_medium") === "organic_video" && single("utm_campaign") === "buzz_barrier") {
-      const code = single("utm_content");
-      if (code === "channel_profile" || code === "common_video") videoCode = "youtube_common";
-      else if (code?.length === 7 && /^bb_v[0-9]{3}$/.test(code)) videoCode = code;
+      if (code === "channel_profile" || code === "common_video") {
+        campaign = { gameId, source: "youtube", codeKey: "video_code", code: "youtube_common" };
+      } else if (code?.length === 7 && /^bb_v[0-9]{3}$/.test(code)) {
+        campaign = { gameId, source: "youtube", codeKey: "video_code", code };
+      }
+    } else if (["buzz-barrier", "dot-wave", "deep-sea-salvage"].includes(gameId)
+      && single("utm_source") === "x" && single("utm_medium") === "organic_social"
+      && single("utm_campaign") === gameId.replaceAll("-", "_")
+      && code?.length === 6 && /^xp_[0-9]{3}$/.test(code)) {
+      campaign = { gameId, source: "x", codeKey: "post_code", code };
     }
   }
   const hostname = window.location.hostname.toLowerCase().replace(/\.$/, "");
@@ -33,6 +43,13 @@
     || /^172\.(1[6-9]|2\d|3[01])\./.test(hostname);
   const eligible = () => preference?.choice === "accepted"
     && preference.updatedAt + lifetime > Date.now() && !isLocal && window.top === window;
+  const campaignEligible = () => campaign && Date.now() < campaignExpiry && eligible() && initialized;
+  const sendCampaignEvent = (event, path) => {
+    window.gtag("event", event, {
+      game_id: campaign.gameId, campaign_source: campaign.source, [campaign.codeKey]: campaign.code,
+      page_location: window.location.origin + path, page_referrer: "", page_title: "PULBASE",
+    });
+  };
   const read = () => {
     try {
       const value = JSON.parse(window.localStorage.getItem(key) || "null");
@@ -68,7 +85,7 @@
     } catch {}
   };
   const apply = () => {
-    if (preference?.choice === "rejected" || (snapshot?.choice === "accepted" && !preference)) videoCode = null;
+    if (preference?.choice === "rejected" || (snapshot?.choice === "accepted" && !eligible())) campaign = null;
     if (preference && preference.updatedAt + lifetime <= Date.now()) preference = null;
     const active = eligible();
     window[`ga-disable-${measurementId}`] = !active;
@@ -97,16 +114,17 @@
     window.clearTimeout(expiryTimer);
     if (preference) expiryTimer = window.setTimeout(apply, Math.min(preference.updatedAt + lifetime - Date.now(), 2147483647));
     snapshot = Object.freeze({ choice: preference?.choice ?? null, persisted, local: isLocal, active });
+    if (!landingRecorded && campaignEligible()) {
+      landingRecorded = true;
+      sendCampaignEvent("campaign_landing", "/");
+    }
     for (const listener of listeners) listener();
   };
   window.PulbaseAnalytics = Object.freeze({
     getSnapshot: () => snapshot,
     recordPlayStart(gameId) {
-      if (gameId !== "buzz-barrier" || !videoCode || Date.now() >= campaignExpiry || !eligible() || !initialized) return;
-      window.gtag("event", "game_play_start", {
-        game_id: "buzz-barrier", campaign_source: "youtube", video_code: videoCode,
-        page_location: window.location.origin + "/cabinets/live", page_referrer: "", page_title: "PULBASE",
-      });
+      if (!campaignEligible() || gameId !== campaign.gameId) return;
+      sendCampaignEvent("game_play_start", "/cabinets/live");
     },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     setChoice(choice) {

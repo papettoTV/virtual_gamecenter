@@ -1,8 +1,12 @@
 import { test, expect } from '../../../../ci/ui-fixtures.mjs';
 import { claimWelcomeAndRefresh } from './welcome-wallet.mjs';
 
-for (const code of ['bb_v001', 'bb_v002']) {
-  test(`YouTubeの ${code} からゲストで開始した場合だけ一度計測する`, async ({ page, isMobile }) => {
+for (const [source, medium, code, codeKey] of [
+  ['youtube', 'organic_video', 'bb_v001', 'video_code'],
+  ['youtube', 'organic_video', 'bb_v002', 'video_code'],
+  ['x', 'organic_social', 'xp_001', 'post_code'],
+]) {
+  test(`${source}の ${code} は到達・ゲストでの開始を別々に一度計測する`, async ({ page, isMobile }) => {
     await page.route('https://www.googletagmanager.com/gtag/js?*', route => route.fulfill({
       contentType: 'application/javascript', body: '',
     }));
@@ -12,12 +16,19 @@ for (const code of ['bb_v001', 'bb_v002']) {
       expect(script).toContain('&& !isLocal &&');
       await route.fulfill({ response, body: script.replace('&& !isLocal &&', '&&') });
     });
-    const starts = () => page.evaluate(() => [...(window.dataLayer ?? [])]
-      .filter(command => command[1] === 'game_play_start').map(command => command[2]));
-    await page.goto(`/?game=buzz-barrier&utm_source=youtube&utm_medium=organic_video&utm_campaign=buzz_barrier&utm_content=${code}`);
+    const events = (name) => page.evaluate(eventName => [...(window.dataLayer ?? [])]
+      .filter(command => command[1] === eventName).map(command => command[2]), name);
+    const starts = () => events('game_play_start');
+    const arrivals = () => events('campaign_landing');
+    await page.goto(`/?game=buzz-barrier&utm_source=${source}&utm_medium=${medium}&utm_campaign=buzz_barrier&utm_content=${code}`);
     await expect(page).toHaveURL(/\/cabinets\/[^?]+\?game=buzz-barrier/);
+    expect(await arrivals()).toEqual([]);
     await page.getByRole('button', { name: '同意する', exact: true }).click();
     expect(await page.evaluate(() => window.PulbaseAnalytics.getSnapshot().active)).toBe(true);
+    expect(await arrivals()).toEqual([{
+      game_id: 'buzz-barrier', campaign_source: source, [codeKey]: code,
+      page_location: 'http://127.0.0.1:5174/', page_referrer: '', page_title: 'PULBASE',
+    }]);
     await expect(page.locator('.platform-credit-badge')).toHaveText(/^\d+$/);
     await claimWelcomeAndRefresh(page);
     expect(await starts()).toEqual([]);
@@ -34,8 +45,9 @@ for (const code of ['bb_v001', 'bb_v002']) {
       button.click();
     });
     await expect.poll(starts).toEqual([{
-      game_id: 'buzz-barrier', campaign_source: 'youtube', video_code: code,
+      game_id: 'buzz-barrier', campaign_source: source, [codeKey]: code,
       page_location: 'http://127.0.0.1:5174/cabinets/live', page_referrer: '', page_title: 'PULBASE',
     }]);
+    expect(await arrivals()).toHaveLength(1);
   });
 }

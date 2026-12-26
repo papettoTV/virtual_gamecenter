@@ -152,7 +152,9 @@ test("検証用PagesホストでもWorkerの指定でGoogleタグを停止する
 });
 
 const youtube = "https://pulbase.example/?game=buzz-barrier&utm_source=youtube&utm_medium=organic_video&utm_campaign=buzz_barrier";
+const xPost = "https://pulbase.example/?game=dot-wave&utm_source=x&utm_medium=organic_social&utm_campaign=dot_wave";
 const starts = (state) => (state.window.dataLayer ?? []).filter((command) => command[1] === "game_play_start");
+const landings = (state) => (state.window.dataLayer ?? []).filter((command) => command[1] === "campaign_landing");
 
 test("起動成功時にだけ動画コードを送信し、SPA遷移後もURLや識別子は送らない", () => {
   for (const code of ["bb_v001", "bb_v002", "channel_profile", "common_video"]) {
@@ -161,6 +163,8 @@ test("起動成功時にだけ動画コードを送信し、SPA遷移後もURL�
     state.api.recordPlayStart("buzz-barrier");
     state.api.setChoice("accepted");
     assert.equal(starts(state).length, 0);
+    assert.equal(landings(state).length, 1);
+    assert.equal(landings(state)[0][2].video_code, code.startsWith("bb_") ? code : "youtube_common");
     state.api.recordPlayStart("dot-wave");
     state.api.recordPlayStart("buzz-barrier");
     state.api.recordPlayStart("buzz-barrier");
@@ -169,6 +173,52 @@ test("起動成功時にだけ動画コードを送信し、SPA遷移後もURL�
       game_id: "buzz-barrier", campaign_source: "youtube", video_code: code.startsWith("bb_") ? code : "youtube_common",
       page_location: "https://pulbase.example/cabinets/live", page_referrer: "", page_title: "PULBASE",
     });
+  }
+});
+
+test("X直リンクは同意後に到達1件、対象ゲームの成功起動だけを投稿コードで記録", () => {
+  const state = runtime({ url: xPost + "&utm_content=xp_012&token=private#secret" });
+  state.window.location = new URL("https://pulbase.example/cabinets/private-id");
+  assert.equal(landings(state).length, 0);
+  state.api.setChoice("accepted");
+  state.emit("pageshow");
+  state.emit("popstate");
+  state.bootstrap();
+  state.api.setChoice("accepted");
+  state.api.recordPlayStart("buzz-barrier");
+  assert.equal(starts(state).length, 0);
+  state.api.recordPlayStart("dot-wave");
+  assert.equal(landings(state).length, 1);
+  assert.equal(starts(state).length, 1);
+  for (const [command, path] of [[landings(state)[0], "/"], [starts(state)[0], "/cabinets/live"]]) {
+    assert.deepEqual(JSON.parse(JSON.stringify(command[2])), {
+      game_id: "dot-wave", campaign_source: "x", post_code: "xp_012",
+      page_location: "https://pulbase.example" + path, page_referrer: "", page_title: "PULBASE",
+    });
+  }
+  state.api.setChoice("rejected");
+  state.api.setChoice("accepted");
+  state.api.recordPlayStart("dot-wave");
+  assert.equal(landings(state).length, 0);
+  assert.equal(starts(state).length, 0);
+});
+
+test("X投稿コードはYouTubeに流用せず、曖昧な到達や同意前に期限切れの到達は記録しない", () => {
+  for (const url of [xPost, xPost + "&utm_content=bb_v001", youtube + "&utm_content=xp_012",
+    xPost + "&utm_content=xp_012&utm_content=xp_013", xPost + "&utm_content=xp_012&game=dot-wave",
+    xPost.replace("dot_wave", "buzz_barrier") + "&utm_content=xp_012",
+    xPost.replace("/?", "/cabinets/id?") + "&utm_content=xp_012"]) {
+    const state = runtime({ url, choice: "accepted" });
+    state.api.recordPlayStart("dot-wave");
+    assert.equal(landings(state).length + starts(state).length, 0);
+  }
+  for (const options of [{ choice: "rejected" }, { analyticsDisabled: true, choice: "accepted" },
+    { framed: true, choice: "accepted" }, {}]) {
+    const state = runtime({ url: xPost + "&utm_content=xp_012", ...options });
+    state.advance(30 * 60 * 1000);
+    state.api.setChoice("accepted");
+    state.api.recordPlayStart("dot-wave");
+    assert.equal(landings(state).length + starts(state).length, 0);
   }
 });
 
